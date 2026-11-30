@@ -29,8 +29,10 @@ public static class ExportServiceCollectionExtensions
 
         services.AddOptions<ConcludedExperimentExportOptions>();
         services.AddSingleton<IFileSystem, FileSystem>();
-        services.AddSingleton<IReportFileWriter>(serviceProvider =>
-            new ReportFileWriter(serviceProvider.GetRequiredService<IFileSystem>(), outputDirectory));
+        services.AddSingleton<IExportFileWriter, ExportFileWriter>();
+        services.AddSingleton<IExportDirectoryCreator>(serviceProvider =>
+            new ExportDirectoryCreator(serviceProvider.GetRequiredService<IFileSystem>(), outputDirectory));
+        services.AddSingleton<IExperimentExporter, ExperimentExporter>();
         services.AddSingleton<IConcludedExperimentExporter, ConcludedExperimentExporter>();
 
         return services;

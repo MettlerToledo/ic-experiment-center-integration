@@ -53,9 +53,54 @@ public static class PublicApiUrlConstants
     public const string ReportName = "report";
 
     /// <summary>
+    /// The "stages" path segment.
+    /// </summary>
+    public const string StagesName = "stages";
+
+    /// <summary>
+    /// The "data" path segment of the analytical data files.
+    /// </summary>
+    public const string DataName = "data";
+
+    /// <summary>
+    /// The iC IR instrument path segment of the analytical data files.
+    /// </summary>
+    public const string IrInstrumentName = "ir";
+
+    /// <summary>
+    /// The iC Raman instrument path segment of the analytical data files.
+    /// </summary>
+    public const string RamanInstrumentName = "raman";
+
+    /// <summary>
+    /// The iC FBRM instrument path segment of the analytical data files.
+    /// </summary>
+    public const string FbrmInstrumentName = "fbrm";
+
+    /// <summary>
+    /// The data name of a spectra (SPC) file.
+    /// </summary>
+    public const string SpcDataName = "spc";
+
+    /// <summary>
+    /// The data name of a SPC file.
+    /// </summary>
+    public const string BackgroundSpcDataName = "background-spc";
+
+    /// <summary>
+    /// The data name of a CSV file.
+    /// </summary>
+    public const string CsvDataName = "csv";
+
+    /// <summary>
     /// The name of the query parameter that carries the requested report format.
     /// </summary>
     public const string FormatQueryParameterName = "format";
+
+    /// <summary>
+    /// The name of the query parameter that requests the trend values with the experiment.
+    /// </summary>
+    public const string IncludeTrendsQueryParameterName = "includeTrends";
 
     /// <summary>
     /// The path to the versioned public API root.

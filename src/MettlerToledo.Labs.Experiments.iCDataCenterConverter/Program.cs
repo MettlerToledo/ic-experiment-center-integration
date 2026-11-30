@@ -1,6 +1,5 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
-using MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
 using MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -25,9 +24,10 @@ public static class Program
 
         var apiKey = args[1];
 
-        if (!Enum.TryParse<ReportFileType>(args[2], ignoreCase: true, out var fileType) || !Enum.IsDefined(fileType))
+        if (!TryParseFileTypes(args[2], out var fileTypes))
         {
-            await Console.Error.WriteLineAsync($"Invalid file type '{args[2]}'. Expected one of: {string.Join(", ", Enum.GetNames<ReportFileType>())}.");
+            await Console.Error.WriteLineAsync(
+                $"Invalid file types '{args[2]}'. Expected a comma separated list of: {string.Join(", ", Enum.GetNames<ExportFileType>())}.");
             return 1;
         }
 
@@ -46,7 +46,7 @@ public static class Program
         var exporter = host.Services.GetRequiredService<IConcludedExperimentExporter>();
         try
         {
-            await exporter.Run(fileType, cancellation.Token);
+            await exporter.Run(fileTypes, cancellation.Token);
         }
         catch (HttpRequestException)
         {
@@ -58,10 +58,31 @@ public static class Program
 
     private static void WriteUsage()
     {
-        Console.Error.WriteLine("Usage: <address> <apiKey> <fileType>");
+        Console.Error.WriteLine("Usage: <address> <apiKey> <fileTypes>");
         Console.Error.WriteLine("  <address>   Base URL of the iC Experiment Center, e.g. https://localhost:60479");
         Console.Error.WriteLine("  <apiKey>    A public API key with access to experiments");
-        Console.Error.WriteLine($"  <fileType>  The report format to export, one of: {string.Join(", ", Enum.GetNames<ReportFileType>())}");
+        Console.Error.WriteLine($"  <fileTypes> Comma separated file types to export, e.g. Pdf,Json. Any of: {string.Join(", ", Enum.GetNames<ExportFileType>())}");
+    }
+
+    private static bool TryParseFileTypes(string value, out IReadOnlyCollection<ExportFileType> fileTypes)
+    {
+        var parsed = new List<ExportFileType>();
+        foreach (var name in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Enum.TryParse<ExportFileType>(name, ignoreCase: true, out var fileType) || !Enum.IsDefined(fileType))
+            {
+                fileTypes = [];
+                return false;
+            }
+
+            if (!parsed.Contains(fileType))
+            {
+                parsed.Add(fileType);
+            }
+        }
+
+        fileTypes = parsed;
+        return parsed.Count > 0;
     }
 
     private static string EnsureTrailingSlash(string address) =>

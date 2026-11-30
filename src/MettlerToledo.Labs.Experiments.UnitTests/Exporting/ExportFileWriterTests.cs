@@ -2,34 +2,33 @@
 
 using System.IO.Abstractions.TestingHelpers;
 using System.Text;
-using MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
 using MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
 using Shouldly;
 using Xunit;
 
 namespace MettlerToledo.Labs.Experiments.UnitTests.Exporting;
 
-public class ReportFileWriterTests
+public class ExportFileWriterTests
 {
-    private const string OutputDirectory = @"C:\exports";
+    private const string ExperimentDirectory = @"C:\exports\My Experiment";
 
     private readonly MockFileSystem _fileSystem = new();
-    private readonly ReportFileWriter _writer;
+    private readonly ExportFileWriter _writer;
 
-    public ReportFileWriterTests()
+    public ExportFileWriterTests()
     {
-        _fileSystem.AddDirectory(OutputDirectory);
-        _writer = new ReportFileWriter(_fileSystem, OutputDirectory);
+        _fileSystem.AddDirectory(ExperimentDirectory);
+        _writer = new ExportFileWriter(_fileSystem);
     }
 
     [Fact]
-    public async Task Write_ValidFileName_WritesContentToOutputDirectory()
+    public async Task Write_ValidFileName_WritesContentToDirectory()
     {
         var content = Encoding.UTF8.GetBytes("report contents");
 
         var path = await Write("My Experiment.pdf", content);
 
-        path.ShouldBe(Path.Combine(OutputDirectory, "My Experiment.pdf"));
+        path.ShouldBe(Path.Combine(ExperimentDirectory, "My Experiment.pdf"));
         _fileSystem.File.ReadAllBytes(path).ShouldBe(content);
     }
 
@@ -41,13 +40,13 @@ public class ReportFileWriterTests
     [InlineData("..\\escape.pdf", ".._escape.pdf")]
     [InlineData("../escape.pdf", ".._escape.pdf")]
     [InlineData("..", "_")]
-    public async Task Write_FileNameWithInvalidCharacters_WritesSanitizedFileInOutputDirectory(
+    public async Task Write_FileNameWithInvalidCharacters_WritesSanitizedFileInDirectory(
         string fileName,
         string expectedFileName)
     {
         var path = await Write(fileName, [1]);
 
-        path.ShouldBe(Path.Combine(OutputDirectory, expectedFileName));
+        path.ShouldBe(Path.Combine(ExperimentDirectory, expectedFileName));
         _fileSystem.File.Exists(path).ShouldBeTrue();
     }
 
@@ -59,29 +58,29 @@ public class ReportFileWriterTests
 
         var path = await Write("My Experiment.pdf", [3]);
 
-        path.ShouldBe(Path.Combine(OutputDirectory, "My Experiment (2).pdf"));
-        ReadOutputFile("My Experiment.pdf").ShouldBe(new byte[] { 1 });
-        ReadOutputFile("My Experiment (1).pdf").ShouldBe(new byte[] { 2 });
-        ReadOutputFile("My Experiment (2).pdf").ShouldBe(new byte[] { 3 });
+        path.ShouldBe(Path.Combine(ExperimentDirectory, "My Experiment (2).pdf"));
+        ReadFile("My Experiment.pdf").ShouldBe(new byte[] { 1 });
+        ReadFile("My Experiment (1).pdf").ShouldBe(new byte[] { 2 });
+        ReadFile("My Experiment (2).pdf").ShouldBe(new byte[] { 3 });
     }
 
     [Fact]
     public async Task Write_Cancelled_DoesNotLeavePartialFile()
     {
-        using var report = new DownloadedReport("My Experiment.pdf", new MemoryStream(new byte[] { 1 }));
+        using var content = new MemoryStream(new byte[] { 1 });
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            _writer.Write(report, new CancellationToken(canceled: true)));
+            _writer.Write(ExperimentDirectory, "My Experiment.pdf", content, new CancellationToken(canceled: true)));
 
-        _fileSystem.Directory.EnumerateFileSystemEntries(OutputDirectory).ShouldBeEmpty();
+        _fileSystem.Directory.EnumerateFileSystemEntries(ExperimentDirectory).ShouldBeEmpty();
     }
 
     private async Task<string> Write(string fileName, byte[] content)
     {
-        using var report = new DownloadedReport(fileName, new MemoryStream(content));
-        return await _writer.Write(report, TestContext.Current.CancellationToken);
+        using var stream = new MemoryStream(content);
+        return await _writer.Write(ExperimentDirectory, fileName, stream, TestContext.Current.CancellationToken);
     }
 
-    private byte[] ReadOutputFile(string fileName) =>
-        _fileSystem.File.ReadAllBytes(Path.Combine(OutputDirectory, fileName));
+    private byte[] ReadFile(string fileName) =>
+        _fileSystem.File.ReadAllBytes(Path.Combine(ExperimentDirectory, fileName));
 }

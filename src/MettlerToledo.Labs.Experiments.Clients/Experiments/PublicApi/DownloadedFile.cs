@@ -6,16 +6,16 @@ using System.IO;
 namespace MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
 
 /// <summary>
-/// A downloaded report.
+/// A file downloaded from the public API.
 /// </summary>
-public sealed class DownloadedReport : IDisposable
+public sealed class DownloadedFile : IDisposable
 {
     private readonly IDisposable? _ownedResource;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="DownloadedReport"/>.
+    /// Initializes a new instance of <see cref="DownloadedFile"/>.
     /// </summary>
-    public DownloadedReport(string fileName, Stream content, IDisposable? ownedResource = null)
+    public DownloadedFile(string fileName, Stream content, IDisposable? ownedResource = null)
     {
         FileName = fileName;
         Content = content;
@@ -28,7 +28,7 @@ public sealed class DownloadedReport : IDisposable
     public string FileName { get; }
 
     /// <summary>
-    /// The report content stream.
+    /// The file content stream.
     /// </summary>
     public Stream Content { get; }
 
