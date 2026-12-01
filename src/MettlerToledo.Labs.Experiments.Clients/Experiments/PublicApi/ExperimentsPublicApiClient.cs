@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.ServerSentEvents;
@@ -17,6 +18,8 @@ namespace MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
 /// </summary>
 public sealed class ExperimentsPublicApiClient : IExperimentsPublicApiClient
 {
+    private static readonly JsonSerializerOptions WebSerializerOptions = new(JsonSerializerDefaults.Web);
+
     private readonly HttpClient _httpClient;
 
     /// <summary>
@@ -52,15 +55,75 @@ public sealed class ExperimentsPublicApiClient : IExperimentsPublicApiClient
     }
 
     /// <inheritdoc />
-    public async Task<DownloadedReport> DownloadReport(
+    public async Task<ExperimentJson> GetExperiment(Guid experimentId, CancellationToken cancellationToken = default)
+    {
+        var experiment = await Get<ExperimentJson>(
+            $"{PublicApiUrlConstants.PublicExperimentsPath}/{experimentId}",
+            ExperimentJsonSerializer.SerializerOptionsDoNotReadTrendValues,
+            cancellationToken);
+
+        return experiment ?? throw new InvalidDataException($"The server returned no experiment {experimentId}.");
+    }
+
+    /// <inheritdoc />
+    public Task<DownloadedFile> DownloadReport(
         Guid experimentId,
         ReportFileType format,
+        CancellationToken cancellationToken = default) =>
+        Download(
+            $"{PublicApiUrlConstants.PublicExperimentsPath}/{experimentId}/{PublicApiUrlConstants.ReportName}" +
+            $"?{PublicApiUrlConstants.FormatQueryParameterName}={format}",
+            $"{experimentId}{format.GetFileExtension()}",
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<DownloadedFile> DownloadExperimentJson(Guid experimentId, CancellationToken cancellationToken = default) =>
+        Download(
+            $"{PublicApiUrlConstants.PublicExperimentsPath}/{experimentId}" +
+            $"?{PublicApiUrlConstants.IncludeTrendsQueryParameterName}=true",
+            $"{experimentId}.json",
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AnalyticalDataFileJson>> GetAnalyticalDataFiles(
+        Guid experimentId,
         CancellationToken cancellationToken = default)
     {
-        var requestUri =
-            $"{PublicApiUrlConstants.PublicExperimentsPath}/{experimentId}/{PublicApiUrlConstants.ReportName}" +
-            $"?{PublicApiUrlConstants.FormatQueryParameterName}={format}";
+        var files = await Get<List<AnalyticalDataFileJson>>(
+            $"{PublicApiUrlConstants.PublicExperimentsPath}/{experimentId}/{PublicApiUrlConstants.DataName}",
+            WebSerializerOptions,
+            cancellationToken);
 
+        return files ?? new List<AnalyticalDataFileJson>();
+    }
+
+    /// <inheritdoc />
+    public Task<DownloadedFile> DownloadAnalyticalDataFile(
+        Guid stageId,
+        string instrument,
+        string dataName,
+        CancellationToken cancellationToken = default) =>
+        Download(
+            $"{PublicApiUrlConstants.PublicExperimentsPath}/{PublicApiUrlConstants.StagesName}/{stageId}" +
+            $"/{PublicApiUrlConstants.DataName}/{Uri.EscapeDataString(instrument)}/{Uri.EscapeDataString(dataName)}",
+            $"{stageId}-{instrument}-{dataName}",
+            cancellationToken);
+
+    private async Task<T?> Get<T>(string requestUri, JsonSerializerOptions options, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient
+            .GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        using var stream = await response.Content.ReadAsStreamAsync();
+        return await JsonSerializer.DeserializeAsync<T>(stream, options, cancellationToken);
+    }
+
+    private async Task<DownloadedFile> Download(
+        string requestUri,
+        string fallbackFileName,
+        CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
 
         var response = await _httpClient
@@ -70,9 +133,9 @@ public sealed class ExperimentsPublicApiClient : IExperimentsPublicApiClient
         {
             response.EnsureSuccessStatusCode();
 
-            var fileName = GetFileName(response, experimentId, format);
+            var fileName = GetFileName(response, fallbackFileName);
             var content = await response.Content.ReadAsStreamAsync();
-            return new DownloadedReport(fileName, content, response);
+            return new DownloadedFile(fileName, content, response);
         }
         catch
         {
@@ -81,7 +144,7 @@ public sealed class ExperimentsPublicApiClient : IExperimentsPublicApiClient
         }
     }
 
-    private static string GetFileName(HttpResponseMessage response, Guid experimentId, ReportFileType format)
+    private static string GetFileName(HttpResponseMessage response, string fallbackFileName)
     {
         var contentDisposition = response.Content.Headers.ContentDisposition;
         var serverFileName = contentDisposition?.FileNameStar ?? contentDisposition?.FileName;
@@ -91,6 +154,6 @@ public sealed class ExperimentsPublicApiClient : IExperimentsPublicApiClient
             return serverFileName.Trim('"');
         }
 
-        return $"{experimentId}{format.GetFileExtension()}";
+        return fallbackFileName;
     }
 }

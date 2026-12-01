@@ -20,7 +20,7 @@ public sealed class ConcludedExperimentExportOptions
     public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// The maximum time allowed to download and write a single report.
+    /// The maximum time allowed to download and write all files of a single experiment.
     /// </summary>
-    public TimeSpan ReportExportTimeout { get; set; } = TimeSpan.FromMinutes(5);
+    public TimeSpan ExperimentExportTimeout { get; set; } = TimeSpan.FromMinutes(5);
 }

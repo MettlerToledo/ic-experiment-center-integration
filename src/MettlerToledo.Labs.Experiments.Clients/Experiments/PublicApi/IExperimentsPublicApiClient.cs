@@ -18,10 +18,36 @@ public interface IExperimentsPublicApiClient
     IAsyncEnumerable<ExperimentStateChangeJson> StreamStateChanges(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the experiment without its trend values.
+    /// </summary>
+    Task<ExperimentJson> GetExperiment(Guid experimentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Downloads the experiment report in the requested format.
     /// </summary>
-    Task<DownloadedReport> DownloadReport(
+    Task<DownloadedFile> DownloadReport(
         Guid experimentId,
         ReportFileType format,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the experiment as JSON, including its trend values.
+    /// </summary>
+    Task<DownloadedFile> DownloadExperimentJson(Guid experimentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lists the analytical data files (SPC / CSV) across all stages of the experiment.
+    /// </summary>
+    Task<IReadOnlyList<AnalyticalDataFileJson>> GetAnalyticalDataFiles(
+        Guid experimentId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads an analytical data file of a stage.
+    /// </summary>
+    Task<DownloadedFile> DownloadAnalyticalDataFile(
+        Guid stageId,
+        string instrument,
+        string dataName,
         CancellationToken cancellationToken = default);
 }

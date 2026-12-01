@@ -14,8 +14,10 @@ public class ExperimentsPublicApiClientTests
 {
     private const string PdfMediaType = "application/pdf";
     private const string DocxMediaType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private const string JsonMediaType = "application/json";
 
     private static readonly Guid ExperimentId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid StageId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     [Fact]
     public async Task StreamStateChanges_WithConcludedEvent_YieldsStateChange()
@@ -108,6 +110,98 @@ public class ExperimentsPublicApiClientTests
         report.FileName.ShouldBe($"{ExperimentId}.pdf");
     }
 
+    [Fact]
+    public async Task GetExperiment_ExperimentJson_RequestsExperimentWithoutTrendsAndReturnsIt()
+    {
+        var body = $"{{\"id\":\"{ExperimentId}\",\"name\":\"My Experiment\",\"process\":{{\"stages\":[{{\"id\":\"{StageId}\"}}]}}}}";
+        var (client, handler) = CreateClient(_ => JsonResponse(body));
+
+        var experiment = await client.GetExperiment(ExperimentId, TestContext.Current.CancellationToken);
+
+        var requestUri = handler.LastRequest.ShouldNotBeNull().RequestUri.ShouldNotBeNull();
+        requestUri.AbsolutePath.ShouldBe($"/api/public/v1/experiments/{ExperimentId}");
+        requestUri.Query.ShouldBeEmpty();
+        experiment.Name.ShouldBe("My Experiment");
+        experiment.Process.Stages.ShouldHaveSingleItem().Id.ShouldBe(StageId);
+    }
+
+    [Fact]
+    public async Task GetExperiment_NonSuccessStatus_Throws()
+    {
+        var (client, _) = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        await Should.ThrowAsync<HttpRequestException>(() =>
+            client.GetExperiment(ExperimentId, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task DownloadExperimentJson_RequestsExperimentWithTrends()
+    {
+        var jsonBytes = Encoding.UTF8.GetBytes("{\"name\":\"My Experiment\"}");
+        var (client, handler) = CreateClient(_ => ReportResponse(jsonBytes, JsonMediaType, contentDisposition: null));
+
+        using var file = await client.DownloadExperimentJson(ExperimentId, TestContext.Current.CancellationToken);
+
+        var requestUri = handler.LastRequest.ShouldNotBeNull().RequestUri.ShouldNotBeNull();
+        requestUri.AbsolutePath.ShouldBe($"/api/public/v1/experiments/{ExperimentId}");
+        requestUri.Query.ShouldBe("?includeTrends=true");
+        file.FileName.ShouldBe($"{ExperimentId}.json");
+        (await ReadAllBytes(file.Content)).ShouldBe(jsonBytes);
+    }
+
+    [Fact]
+    public async Task GetAnalyticalDataFiles_CamelCaseList_ReturnsFiles()
+    {
+        var runId = Guid.NewGuid();
+        var body =
+            $"[{{\"instrumentRunId\":\"{runId}\",\"stageId\":\"{StageId}\",\"instrument\":\"ir\"," +
+            "\"dataName\":\"background-spc\",\"contentType\":\"application/octet-stream\"}]";
+        var (client, handler) = CreateClient(_ => JsonResponse(body));
+
+        var files = await client.GetAnalyticalDataFiles(ExperimentId, TestContext.Current.CancellationToken);
+
+        handler.LastRequest.ShouldNotBeNull().RequestUri.ShouldNotBeNull().AbsolutePath
+            .ShouldBe($"/api/public/v1/experiments/{ExperimentId}/data");
+        var file = files.ShouldHaveSingleItem();
+        file.InstrumentRunId.ShouldBe(runId);
+        file.StageId.ShouldBe(StageId);
+        file.Instrument.ShouldBe(PublicApiUrlConstants.IrInstrumentName);
+        file.DataName.ShouldBe(PublicApiUrlConstants.BackgroundSpcDataName);
+        file.ContentType.ShouldBe("application/octet-stream");
+    }
+
+    [Fact]
+    public async Task DownloadAnalyticalDataFile_RequestsStageDataUrlAndReturnsServerFileName()
+    {
+        var csvBytes = Encoding.UTF8.GetBytes("time,count");
+        var (client, handler) = CreateClient(_ => ReportResponse(csvBytes, "text/csv", Attachment("fbrm.csv")));
+
+        using var file = await client.DownloadAnalyticalDataFile(
+            StageId,
+            PublicApiUrlConstants.FbrmInstrumentName,
+            PublicApiUrlConstants.CsvDataName,
+            TestContext.Current.CancellationToken);
+
+        handler.LastRequest.ShouldNotBeNull().RequestUri.ShouldNotBeNull().AbsolutePath
+            .ShouldBe($"/api/public/v1/experiments/stages/{StageId}/data/fbrm/csv");
+        file.FileName.ShouldBe("fbrm.csv");
+        (await ReadAllBytes(file.Content)).ShouldBe(csvBytes);
+    }
+
+    [Fact]
+    public async Task DownloadAnalyticalDataFile_NotFound_Throws()
+    {
+        var (client, _) = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        var exception = await Should.ThrowAsync<HttpRequestException>(() => client.DownloadAnalyticalDataFile(
+            StageId,
+            PublicApiUrlConstants.IrInstrumentName,
+            PublicApiUrlConstants.SpcDataName,
+            TestContext.Current.CancellationToken));
+
+        exception.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     private static (ExperimentsPublicApiClient Client, StubHttpMessageHandler Handler) CreateClient(
         Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
@@ -122,6 +216,9 @@ public class ExperimentsPublicApiClientTests
         content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
+
+    private static HttpResponseMessage JsonResponse(string body) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, JsonMediaType) };
 
     private static ContentDispositionHeaderValue Attachment(string fileName) =>
         new("attachment") { FileName = fileName };

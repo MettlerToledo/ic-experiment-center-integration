@@ -18,9 +18,10 @@ public class ConcludedExperimentExporterTests : IDisposable
 {
     private static readonly Guid FirstExperimentId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid SecondExperimentId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly IReadOnlyCollection<ExportFileType> FileTypes = [ExportFileType.Pdf, ExportFileType.Json];
 
     private readonly IExperimentsPublicApiClient _client = Substitute.For<IExperimentsPublicApiClient>();
-    private readonly IReportFileWriter _fileWriter = Substitute.For<IReportFileWriter>();
+    private readonly IExperimentExporter _experimentExporter = Substitute.For<IExperimentExporter>();
     private readonly CancellationTokenSource _cancellation =
         CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
     private readonly ConcludedExperimentExportOptions _options = new()
@@ -30,17 +31,14 @@ public class ConcludedExperimentExporterTests : IDisposable
     };
 
     [Fact]
-    public async Task Run_ConcludedExperiment_DownloadsAndWritesReport()
+    public async Task Run_ConcludedExperiment_ExportsRequestedFileTypes()
     {
-        var report = NewReport();
         _client.StreamStateChanges(Arg.Any<CancellationToken>())
             .Returns(StateChanges(StateChange(FirstExperimentId, ExperimentStateJson.Concluded)), StopWatching());
-        _client.DownloadReport(FirstExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
-            .Returns(report);
 
         await RunExporter();
 
-        await _fileWriter.Received(1).Write(report, Arg.Any<CancellationToken>());
+        await _experimentExporter.Received(1).Export(FirstExperimentId, FileTypes, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -55,79 +53,67 @@ public class ConcludedExperimentExporterTests : IDisposable
 
         await RunExporter();
 
-        await _client.DidNotReceive().DownloadReport(Arg.Any<Guid>(), Arg.Any<ReportFileType>(), Arg.Any<CancellationToken>());
-        await _fileWriter.DidNotReceive().Write(Arg.Any<DownloadedReport>(), Arg.Any<CancellationToken>());
+        await _experimentExporter.DidNotReceive().Export(
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<ExportFileType>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Run_DownloadFails_LogsAndContinuesWithNextConcludedExperiment()
+    public async Task Run_ExportFails_LogsAndContinuesWithNextConcludedExperiment()
     {
-        var secondReport = NewReport();
         _client.StreamStateChanges(Arg.Any<CancellationToken>())
             .Returns(ConcludedFirstAndSecond(), StopWatching());
-        _client.DownloadReport(FirstExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
+        _experimentExporter.Export(FirstExperimentId, FileTypes, Arg.Any<CancellationToken>())
             .Throws(new HttpRequestException("boom"));
-        _client.DownloadReport(SecondExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
-            .Returns(secondReport);
 
         await RunExporter();
 
-        await _fileWriter.Received(1).Write(Arg.Any<DownloadedReport>(), Arg.Any<CancellationToken>());
-        await _fileWriter.Received(1).Write(secondReport, Arg.Any<CancellationToken>());
+        await _experimentExporter.Received(1).Export(SecondExperimentId, FileTypes, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Run_ReportExportTimesOut_LogsAndContinuesWithNextConcludedExperiment()
+    public async Task Run_ExportTimesOut_LogsAndContinuesWithNextConcludedExperiment()
     {
-        _options.ReportExportTimeout = TimeSpan.FromMilliseconds(50);
-        var secondReport = NewReport();
+        _options.ExperimentExportTimeout = TimeSpan.FromMilliseconds(50);
         _client.StreamStateChanges(Arg.Any<CancellationToken>())
             .Returns(ConcludedFirstAndSecond(), StopWatching());
-        _client.DownloadReport(FirstExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
+        _experimentExporter.Export(FirstExperimentId, FileTypes, Arg.Any<CancellationToken>())
             .Returns(callInfo => NeverCompletes(callInfo.ArgAt<CancellationToken>(2)));
-        _client.DownloadReport(SecondExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
-            .Returns(secondReport);
 
         await RunExporter();
 
-        await _fileWriter.Received(1).Write(Arg.Any<DownloadedReport>(), Arg.Any<CancellationToken>());
-        await _fileWriter.Received(1).Write(secondReport, Arg.Any<CancellationToken>());
+        await _experimentExporter.Received(1).Export(SecondExperimentId, FileTypes, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Run_StreamClosedByServer_ReconnectsAndKeepsExporting()
     {
-        var report = NewReport();
         _client.StreamStateChanges(Arg.Any<CancellationToken>())
             .Returns(
                 StateChanges(),
                 StateChanges(StateChange(FirstExperimentId, ExperimentStateJson.Concluded)),
                 StopWatching());
-        _client.DownloadReport(FirstExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
-            .Returns(report);
 
         await RunExporter();
 
         _client.Received(3).StreamStateChanges(Arg.Any<CancellationToken>());
-        await _fileWriter.Received(1).Write(report, Arg.Any<CancellationToken>());
+        await _experimentExporter.Received(1).Export(FirstExperimentId, FileTypes, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Run_StreamFails_ReconnectsAndKeepsExporting()
     {
-        var report = NewReport();
         _client.StreamStateChanges(Arg.Any<CancellationToken>())
             .Returns(
                 Failing(new HttpRequestException("Connection refused.")),
                 StateChanges(StateChange(FirstExperimentId, ExperimentStateJson.Concluded)),
                 StopWatching());
-        _client.DownloadReport(FirstExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>())
-            .Returns(report);
 
         await RunExporter();
 
         _client.Received(3).StreamStateChanges(Arg.Any<CancellationToken>());
-        await _fileWriter.Received(1).Write(report, Arg.Any<CancellationToken>());
+        await _experimentExporter.Received(1).Export(FirstExperimentId, FileTypes, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -152,10 +138,10 @@ public class ConcludedExperimentExporterTests : IDisposable
     private Task RunExporter() =>
         new ConcludedExperimentExporter(
                 _client,
-                _fileWriter,
+                _experimentExporter,
                 Options.Create(_options),
                 NullLogger<ConcludedExperimentExporter>.Instance)
-            .Run(ReportFileType.Pdf, _cancellation.Token);
+            .Run(FileTypes, _cancellation.Token);
 
     private async IAsyncEnumerable<ExperimentStateChangeJson> StopWatching()
     {
@@ -163,9 +149,6 @@ public class ConcludedExperimentExporterTests : IDisposable
         _cancellation.Token.ThrowIfCancellationRequested();
         yield break;
     }
-
-    private static DownloadedReport NewReport() =>
-        new("experiment.pdf", new MemoryStream(new byte[] { 1, 2, 3 }));
 
     private static ExperimentStateChangeJson StateChange(Guid experimentId, ExperimentStateJson state) =>
         new() { ExperimentId = experimentId, State = state, Timestamp = DateTime.UtcNow };
@@ -191,7 +174,7 @@ public class ConcludedExperimentExporterTests : IDisposable
         yield break;
     }
 
-    private static async Task<DownloadedReport> NeverCompletes(CancellationToken cancellationToken)
+    private static async Task NeverCompletes(CancellationToken cancellationToken)
     {
         await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         throw new InvalidOperationException("The delay only ends by cancellation.");
