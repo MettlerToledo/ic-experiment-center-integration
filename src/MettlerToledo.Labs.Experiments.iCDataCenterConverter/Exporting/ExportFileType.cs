@@ -31,4 +31,9 @@ public enum ExportFileType
     /// The iC FBRM CSV files of each stage.
     /// </summary>
     Csv,
+
+    /// <summary>
+    /// XML report of experiment.
+    /// </summary>
+    Xml,
 }

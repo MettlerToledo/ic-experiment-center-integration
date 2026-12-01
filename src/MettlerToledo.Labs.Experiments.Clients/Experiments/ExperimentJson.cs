@@ -65,6 +65,16 @@ public class ExperimentJson : BaseTypeJson
     public string TimeZone { get; set; } = string.Empty;
 
     /// <summary>
+    /// The start time in UTC of the experiment.
+    /// </summary>
+    public DateTime? StartTimeUtc { get; set; }
+
+    /// <summary>
+    /// The completion time in UTC of the experiment, the time it was concluded.
+    /// </summary>
+    public DateTime? CompletionTimeUtc { get; set; }
+
+    /// <summary>
     /// The status of the experiment.
     /// </summary>
     public ExperimentStateJson ExperimentStatus { get; set; }

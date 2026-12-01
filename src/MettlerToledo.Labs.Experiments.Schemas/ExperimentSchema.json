@@ -41,6 +41,14 @@
     "timeZone": {
       "type": "string"
     },
+    "startTimeUtc": {
+      "type": [ "string", "null" ],
+      "format": "date-time"
+    },
+    "completionTimeUtc": {
+      "type": [ "string", "null" ],
+      "format": "date-time"
+    },
     "experimentStatus": {
       "type": "string",
       "enum": [ "Planning", "InProgress", "Concluded" ]

@@ -2,10 +2,12 @@
 
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
+using MettlerToledo.Labs.Experiments.Converters.Xml;
 using MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Shouldly;
 using Xunit;
 
 namespace MettlerToledo.Labs.Experiments.UnitTests.Exporting;
@@ -22,11 +24,12 @@ public class ExperimentExporterTests
     private readonly IExperimentsPublicApiClient _client = Substitute.For<IExperimentsPublicApiClient>();
     private readonly IExportDirectoryCreator _directoryCreator = Substitute.For<IExportDirectoryCreator>();
     private readonly IExportFileWriter _fileWriter = Substitute.For<IExportFileWriter>();
+    private readonly IExperimentXmlConverter _xmlConverter = Substitute.For<IExperimentXmlConverter>();
+    private readonly ExperimentJson _experiment = Experiment(StageTypeJson.CrystallizationStage, StageTypeJson.DistillationOfProductStage);
 
     public ExperimentExporterTests()
     {
-        _client.GetExperiment(ExperimentId, Arg.Any<CancellationToken>())
-            .Returns(Experiment(StageTypeJson.CrystallizationStage, StageTypeJson.DistillationOfProductStage));
+        _client.GetExperiment(ExperimentId, Arg.Any<CancellationToken>()).Returns(_experiment);
         _client.DownloadReport(ExperimentId, Arg.Any<ReportFileType>(), Arg.Any<CancellationToken>())
             .Returns(_ => NewFile());
         _client.DownloadExperimentJson(ExperimentId, Arg.Any<CancellationToken>())
@@ -46,6 +49,22 @@ public class ExperimentExporterTests
         await ShouldHaveWritten("My Experiment.json");
         await _client.Received(1).DownloadReport(ExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>());
         await _client.Received(1).DownloadReport(ExperimentId, ReportFileType.Docx, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Export_Xml_ConvertsDownloadedExperimentJsonIntoXmlFile()
+    {
+        var downloadedJson = NewFile();
+        _client.DownloadExperimentJson(ExperimentId, Arg.Any<CancellationToken>()).Returns(downloadedJson);
+        Func<Stream, CancellationToken, Task>? writeContent = null;
+        _fileWriter.Write(ExperimentDirectory, "My Experiment.xml", Arg.Do<Func<Stream, CancellationToken, Task>>(write => writeContent = write), Arg.Any<CancellationToken>())
+            .Returns(Path.Combine(ExperimentDirectory, "My Experiment.xml"));
+
+        await Export(ExportFileType.Xml);
+        using var output = new MemoryStream();
+        await writeContent.ShouldNotBeNull()(output, TestContext.Current.CancellationToken);
+
+        await _xmlConverter.Received(1).Convert(_experiment, downloadedJson.Content, output, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -179,7 +198,7 @@ public class ExperimentExporterTests
     }
 
     private Task Export(params ExportFileType[] fileTypes) =>
-        new ExperimentExporter(_client, _directoryCreator, _fileWriter, NullLogger<ExperimentExporter>.Instance)
+        new ExperimentExporter(_client, _directoryCreator, _fileWriter, _xmlConverter, NullLogger<ExperimentExporter>.Instance)
             .Export(ExperimentId, fileTypes, TestContext.Current.CancellationToken);
 
     private Task<string> ShouldHaveWritten(string fileName) =>
