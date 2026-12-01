@@ -124,8 +124,8 @@ public class ExperimentXmlConverterTests
     public async Task Convert_ExperimentWithoutTimes_WritesEarliestAndLatestRecordedTimes()
     {
         var experiment = FullExperiment();
-        experiment.StartTimeUtc = null;
-        experiment.CompletionTimeUtc = null;
+        experiment.InProgressTime = null;
+        experiment.ConcludedTime = null;
 
         var root = (await ConvertToDocument(experiment)).Root.ShouldNotBeNull();
 
@@ -210,8 +210,8 @@ public class ExperimentXmlConverterTests
     public async Task Convert_NoTimesAtAll_Throws()
     {
         var experiment = MinimalExperiment();
-        experiment.StartTimeUtc = null;
-        experiment.CompletionTimeUtc = null;
+        experiment.InProgressTime = null;
+        experiment.ConcludedTime = null;
         using var output = new MemoryStream();
 
         await Should.ThrowAsync<InvalidOperationException>(() =>
@@ -283,8 +283,8 @@ public class ExperimentXmlConverterTests
             TrackingId = ExperimentTrackingId,
             Name = "E2E Export",
             Project = "Default Project",
-            StartTimeUtc = ExperimentStart,
-            CompletionTimeUtc = ExperimentCompletion,
+            InProgressTime = ExperimentStart,
+            ConcludedTime = ExperimentCompletion,
         };
         experiment.Process.ProcessType = ProcessTypeJson.Synthesis;
         experiment.Process.Stages.Add(new StageJson { TrackingId = StageTrackingId, StageType = StageTypeJson.CrystallizationStage });
@@ -300,8 +300,8 @@ public class ExperimentXmlConverterTests
             UniqueElnId = "ELN-42",
             Name = "My Experiment",
             Project = "Default Project",
-            StartTimeUtc = ExperimentStart,
-            CompletionTimeUtc = ExperimentCompletion,
+            InProgressTime = ExperimentStart,
+            ConcludedTime = ExperimentCompletion,
         };
         experiment.Process.ProcessType = ProcessTypeJson.Synthesis;
         experiment.Process.TrackingId = Guid.Parse("b491988a-8c30-4302-a842-27bca28ad3a0");

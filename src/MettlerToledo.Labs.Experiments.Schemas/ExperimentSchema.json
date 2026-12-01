@@ -41,11 +41,11 @@
     "timeZone": {
       "type": "string"
     },
-    "startTimeUtc": {
+    "inProgressTime": {
       "type": [ "string", "null" ],
       "format": "date-time"
     },
-    "completionTimeUtc": {
+    "concludedTime": {
       "type": [ "string", "null" ],
       "format": "date-time"
     },

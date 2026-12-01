@@ -45,8 +45,8 @@ internal sealed class ExperimentTimes
             .Concat(stages.SelectMany(GetOccupations).Select(occupation => occupation.ReleaseTimeUtc))
             .ToList();
 
-        var completion = ToUtc(experiment.CompletionTimeUtc) ?? Latest(completionTimes) ?? Latest(startTimes);
-        var start = ToUtc(experiment.StartTimeUtc) ?? Earliest(startTimes) ?? Earliest(completionTimes) ?? completion;
+        var completion = ToUtc(experiment.ConcludedTime) ?? Latest(completionTimes) ?? Latest(startTimes);
+        var start = ToUtc(experiment.InProgressTime) ??Earliest(startTimes) ?? Earliest(completionTimes) ?? completion;
 
         return new ExperimentTimes(start, completion);
     }
