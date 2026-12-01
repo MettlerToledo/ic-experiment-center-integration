@@ -39,24 +39,15 @@ public class ExportDirectoryCreatorTests
     }
 
     [Fact]
-    public void CreateDirectory_NameAlreadyExists_AppendsNextFreeNumber()
+    public void CreateDirectory_DirectoryAlreadyExists_ReturnsExistingDirectoryWithItsFiles()
     {
-        _directoryCreator.CreateDirectory("My Experiment");
-        _directoryCreator.CreateDirectory("My Experiment");
+        var existingFile = Path.Combine(OutputDirectory, "My Experiment", "My Experiment.pdf");
+        _fileSystem.AddFile(existingFile, new MockFileData([1]));
 
         var directory = _directoryCreator.CreateDirectory("My Experiment");
 
-        directory.ShouldBe(Path.Combine(OutputDirectory, "My Experiment (2)"));
-        _fileSystem.Directory.Exists(Path.Combine(OutputDirectory, "My Experiment (1)")).ShouldBeTrue();
-    }
-
-    [Fact]
-    public void CreateDirectory_FileWithSameNameExists_AppendsNextFreeNumber()
-    {
-        _fileSystem.AddFile(Path.Combine(OutputDirectory, "My Experiment"), new MockFileData([1]));
-
-        var directory = _directoryCreator.CreateDirectory("My Experiment");
-
-        directory.ShouldBe(Path.Combine(OutputDirectory, "My Experiment (1)"));
+        directory.ShouldBe(Path.Combine(OutputDirectory, "My Experiment"));
+        _fileSystem.File.Exists(existingFile).ShouldBeTrue();
+        _fileSystem.Directory.GetDirectories(OutputDirectory).ShouldHaveSingleItem();
     }
 }

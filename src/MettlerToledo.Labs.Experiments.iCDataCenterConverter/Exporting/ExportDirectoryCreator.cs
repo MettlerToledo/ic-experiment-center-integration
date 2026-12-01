@@ -6,8 +6,7 @@ namespace MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
 
 /// <summary>
 /// Creates directories under the output directory.
-/// Characters that are not valid in a directory name are replaced, and an existing directory or file
-/// is never reused: a " (1)", " (2)", ... suffix is added instead.
+/// Characters that are not valid in a directory name are replaced, and an existing directory is reused.
 /// </summary>
 public sealed class ExportDirectoryCreator : IExportDirectoryCreator
 {
@@ -26,16 +25,8 @@ public sealed class ExportDirectoryCreator : IExportDirectoryCreator
     /// <inheritdoc />
     public string CreateDirectory(string name)
     {
-        var sanitizedName = FileNameSanitizer.Sanitize(name);
-
-        for (var copy = 0; ; copy++)
-        {
-            var directory = _fileSystem.Path.Combine(_outputDirectory, copy == 0 ? sanitizedName : $"{sanitizedName} ({copy})");
-            if (!_fileSystem.Directory.Exists(directory) && !_fileSystem.File.Exists(directory))
-            {
-                _fileSystem.Directory.CreateDirectory(directory);
-                return directory;
-            }
-        }
+        var directory = _fileSystem.Path.Combine(_outputDirectory, FileNameSanitizer.Sanitize(name));
+        _fileSystem.Directory.CreateDirectory(directory);
+        return directory;
     }
 }

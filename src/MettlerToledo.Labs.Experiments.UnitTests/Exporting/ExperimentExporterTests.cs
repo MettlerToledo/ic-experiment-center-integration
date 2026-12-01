@@ -131,6 +131,33 @@ public class ExperimentExporterTests
     }
 
     [Fact]
+    public async Task Export_SeveralFiles_DownloadsEachFileOnlyAfterThePreviousOneIsWritten()
+    {
+        await Export(ExportFileType.Pdf, ExportFileType.Json);
+
+        Received.InOrder(() =>
+        {
+            _client.DownloadReport(ExperimentId, ReportFileType.Pdf, Arg.Any<CancellationToken>());
+            _directoryCreator.CreateDirectory(ExperimentName);
+            _fileWriter.Write(ExperimentDirectory, "My Experiment.pdf", Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+            _client.DownloadExperimentJson(ExperimentId, Arg.Any<CancellationToken>());
+            _directoryCreator.CreateDirectory(ExperimentName);
+            _fileWriter.Write(ExperimentDirectory, "My Experiment.json", Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Export_AllDownloadsFail_DoesNotCreateDirectory()
+    {
+        _client.DownloadReport(ExperimentId, Arg.Any<ReportFileType>(), Arg.Any<CancellationToken>())
+            .Throws(new HttpRequestException("boom"));
+
+        await Export(ExportFileType.Pdf, ExportFileType.Docx);
+
+        _directoryCreator.DidNotReceive().CreateDirectory(Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task Export_ListingAnalyticalDataFails_StillWritesReport()
     {
         _client.GetAnalyticalDataFiles(ExperimentId, Arg.Any<CancellationToken>())

@@ -43,76 +43,100 @@ public sealed partial class ExperimentExporter : IExperimentExporter
         var experiment = await _client.GetExperiment(experimentId, cancellationToken);
         var experimentName = string.IsNullOrWhiteSpace(experiment.Name) ? experimentId.ToString() : experiment.Name;
 
-        var files = await GetExportFiles(experimentId, experimentName, experiment, fileTypes, cancellationToken);
-        if (files.Count == 0)
+        var fileExports = await GetFileExports(experimentId, experimentName, experiment, fileTypes, cancellationToken);
+        if (fileExports.Count == 0)
         {
             _logger.LogInformation("Concluded experiment {ExperimentName} has no files to export.", experimentName);
             return;
         }
 
-        var directory = _directoryCreator.CreateDirectory(experimentName);
-        foreach (var file in files)
+        foreach (var fileExport in fileExports)
         {
-            await WriteFile(experimentId, directory, file, cancellationToken);
+            await fileExport();
         }
 
-        _logger.LogInformation("Exported concluded experiment {ExperimentName} to {Directory}.", experimentName, directory);
+        _logger.LogInformation("Finished exporting concluded experiment {ExperimentName}.", experimentName);
     }
 
-    private async Task WriteFile(Guid experimentId, string directory, ExportFile file, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var download = await file.Download(cancellationToken);
-            var filePath = await _fileWriter.Write(directory, file.FileName, download.Content, cancellationToken);
-
-            _logger.LogDebug("Exported {FilePath}.", filePath);
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogError(exception, "Failed to export {FileName} of concluded experiment {ExperimentId}.", file.FileName, experimentId);
-        }
-    }
-
-    private async Task<IReadOnlyList<ExportFile>> GetExportFiles(
+    /// <summary>
+    /// Gathers what to export without downloading anything yet, each returned function downloads and writes one file.
+    /// </summary>
+    private async Task<IReadOnlyList<Func<Task>>> GetFileExports(
         Guid experimentId,
         string experimentName,
         ExperimentJson experiment,
         IReadOnlyCollection<ExportFileType> fileTypes,
         CancellationToken cancellationToken)
     {
-        var files = new List<ExportFile>();
+        var fileExports = new List<Func<Task>>();
 
         if (fileTypes.Contains(ExportFileType.Pdf))
         {
-            files.Add(ReportFile(experimentId, experimentName, ReportFileType.Pdf));
+            fileExports.Add(ReportFileExport(experimentId, experimentName, ReportFileType.Pdf, cancellationToken));
         }
 
         if (fileTypes.Contains(ExportFileType.Docx))
         {
-            files.Add(ReportFile(experimentId, experimentName, ReportFileType.Docx));
+            fileExports.Add(ReportFileExport(experimentId, experimentName, ReportFileType.Docx, cancellationToken));
         }
 
         if (fileTypes.Contains(ExportFileType.Json))
         {
-            files.Add(new ExportFile(
+            fileExports.Add(() => ExportFile(
+                experimentId,
+                experimentName,
                 $"{experimentName}.json",
-                token => _client.DownloadExperimentJson(experimentId, token)));
+                () => _client.DownloadExperimentJson(experimentId, cancellationToken),
+                cancellationToken));
         }
 
         if (fileTypes.Contains(ExportFileType.Spc) || fileTypes.Contains(ExportFileType.Csv))
         {
-            files.AddRange(await GetAnalyticalDataExportFiles(experimentId, experiment, fileTypes, cancellationToken));
+            fileExports.AddRange(await GetAnalyticalDataFileExports(experimentId, experimentName, experiment, fileTypes, cancellationToken));
         }
 
-        return files;
+        return fileExports;
     }
 
-    private ExportFile ReportFile(Guid experimentId, string experimentName, ReportFileType format) =>
-        new($"{experimentName}{format.GetFileExtension()}", token => _client.DownloadReport(experimentId, format, token));
-
-    private async Task<IEnumerable<ExportFile>> GetAnalyticalDataExportFiles(
+    private Func<Task> ReportFileExport(
         Guid experimentId,
+        string experimentName,
+        ReportFileType format,
+        CancellationToken cancellationToken) =>
+        () => ExportFile(
+            experimentId,
+            experimentName,
+            $"{experimentName}{format.GetFileExtension()}",
+            () => _client.DownloadReport(experimentId, format, cancellationToken),
+            cancellationToken);
+
+    /// <summary>
+    /// Downloads the file and writes it into the experiment directory, which is created when the first file is written.
+    /// </summary>
+    private async Task ExportFile(
+        Guid experimentId,
+        string experimentName,
+        string fileName,
+        Func<Task<DownloadedFile>> download,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var downloadedFile = await download();
+            var directory = _directoryCreator.CreateDirectory(experimentName);
+            var filePath = await _fileWriter.Write(directory, fileName, downloadedFile.Content, cancellationToken);
+
+            _logger.LogDebug("Exported {FilePath}.", filePath);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(exception, "Failed to export {FileName} of concluded experiment {ExperimentId}.", fileName, experimentId);
+        }
+    }
+
+    private async Task<IEnumerable<Func<Task>>> GetAnalyticalDataFileExports(
+        Guid experimentId,
+        string experimentName,
         ExperimentJson experiment,
         IReadOnlyCollection<ExportFileType> fileTypes,
         CancellationToken cancellationToken)
@@ -131,9 +155,12 @@ public sealed partial class ExperimentExporter : IExperimentExporter
         return dataFiles
             .Where(dataFile => GetExportFileType(dataFile.DataName) is { } fileType && fileTypes.Contains(fileType))
             .DistinctBy(dataFile => (dataFile.StageId, dataFile.Instrument, dataFile.DataName))
-            .Select(dataFile => new ExportFile(
+            .Select(dataFile => (Func<Task>)(() => ExportFile(
+                experimentId,
+                experimentName,
                 GetAnalyticalDataFileName(experiment, dataFile),
-                token => _client.DownloadAnalyticalDataFile(dataFile.StageId, dataFile.Instrument, dataFile.DataName, token)))
+                () => _client.DownloadAnalyticalDataFile(dataFile.StageId, dataFile.Instrument, dataFile.DataName, cancellationToken),
+                cancellationToken)))
             .ToList();
     }
 
@@ -186,6 +213,4 @@ public sealed partial class ExperimentExporter : IExperimentExporter
 
     [GeneratedRegex("(?<=[a-z])(?=[A-Z])")]
     private static partial Regex WordBoundary();
-
-    private sealed record ExportFile(string FileName, Func<CancellationToken, Task<DownloadedFile>> Download);
 }
