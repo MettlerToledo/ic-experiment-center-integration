@@ -45,25 +45,30 @@ internal sealed class ExperimentTimes
             .Concat(stages.SelectMany(GetOccupations).Select(occupation => occupation.ReleaseTimeUtc))
             .ToList();
 
-        var completion = ToUtc(experiment.ConcludedTime) ?? Latest(completionTimes) ?? Latest(startTimes);
-        var start = ToUtc(experiment.InProgressTime) ??Earliest(startTimes) ?? Earliest(completionTimes) ?? completion;
+        var completion = experiment.ConcludedTime ?? Latest(completionTimes) ?? Latest(startTimes);
+        var start = experiment.InProgressTime ?? Earliest(startTimes) ?? Earliest(completionTimes) ?? completion;
 
         return new ExperimentTimes(start, completion);
     }
 
     /// <summary>
-    /// Gets the start and completion time of a phase, the times of its operations, otherwise of its stage, otherwise of the experiment.
+    /// Gets the start and completion time of a phase, the times of its operations, otherwise of its stage.
+    /// Returns null when the phase never started.
     /// </summary>
-    public (DateTime Start, DateTime Completion) GetPhaseTimes(StageJson stage, OperationGroupJson group)
+    public static (DateTime Start, DateTime Completion)? GetPhaseTimes(StageJson stage, OperationGroupJson group)
     {
         var operations = group.OperationSequences.SelectMany(sequence => sequence.Operations).ToList();
 
-        var start = Earliest(operations.Select(operation => operation.StartTimeUtc)) ?? ToUtc(stage.StartTimeUtc) ?? Start;
-        var completion = Latest(operations.Select(operation => operation.CompletionTimeUtc)) ?? ToUtc(stage.CompletionTimeUtc) ?? Completion;
-
-        if (start is not { } phaseStart || completion is not { } phaseCompletion)
+        var start = Earliest(operations.Select(operation => operation.StartTimeUtc)) ?? stage.StartTimeUtc;
+        if (start is not { } phaseStart)
         {
-            throw new InvalidOperationException("The experiment has no start or completion time.");
+            return null;
+        }
+
+        var completion = Latest(operations.Select(operation => operation.CompletionTimeUtc)) ?? stage.CompletionTimeUtc;
+        if (completion is not { } phaseCompletion)
+        {
+            throw new InvalidOperationException("The phase has no start or completion time.");
         }
 
         return (phaseStart, phaseCompletion < phaseStart ? phaseStart : phaseCompletion);
@@ -91,8 +96,5 @@ internal sealed class ExperimentTimes
     private static DateTime? Latest(IEnumerable<DateTime?> times) => Recorded(times).Max();
 
     private static IEnumerable<DateTime?> Recorded(IEnumerable<DateTime?> times) =>
-        times.Where(time => time is { } value && value != default).Select(ToUtc);
-
-    private static DateTime? ToUtc(DateTime? time) =>
-        time is { } value ? XmlValues.ToUtc(value) : null;
+        times.Where(time => time is { } value && value != default);
 }

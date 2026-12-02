@@ -14,15 +14,27 @@ internal static class XmlValues
 {
     private const string KilogramsPerLiter = "kg/L";
     private const string GramsPerMilliliter = "g/mL";
-    private static readonly HashSet<string> MassUnits = new(StringComparer.Ordinal) { "μg", "mg", "g", "kg" };
-    private static readonly HashSet<string> VolumeUnits = new(StringComparer.Ordinal) { "μL", "mL", "L" };
-    private static readonly HashSet<string> DensityUnits = new(StringComparer.Ordinal) { "mg/mL", "g/mL", "g/L" };
+    private static readonly HashSet<string> MassUnits = new(StringComparer.Ordinal)
+    {
+        "ng", "μg", "ug", "mg", "g", "kg",
+    };
+
+    private static readonly HashSet<string> VolumeUnits = new(StringComparer.Ordinal)
+    {
+        "nL", "nl", "uL", "ul", "μL", "μl", "ml", "mL", "l", "L", "kl", "kL", "cm3", "m3",
+    };
+
+    private static readonly HashSet<string> DensityUnits = new(StringComparer.Ordinal)
+    {
+        "mg/mL", "mg/ml", "g/cm3", "kg/m3", "g/ml", "g/mL", "ug/ml", "ug/mL", "μg/ml", "μg/mL",
+        "ng/ml", "ng/mL", "mg/dl", "mg/dL", "g/dl", "g/dL", "g/l", "g/L",
+    };
 
     /// <summary>
     /// Formats a UTC time as xs:dateTime.
     /// </summary>
     public static string FormatDateTime(DateTime time) =>
-        XmlConvert.ToString(ToUtc(time), XmlDateTimeSerializationMode.Utc);
+        XmlConvert.ToString(time, XmlDateTimeSerializationMode.Utc);
 
     /// <summary>
     /// Formats a duration as xs:duration.
@@ -51,16 +63,6 @@ internal static class XmlValues
             totalSeconds / 60 % 60,
             totalSeconds % 60);
     }
-
-    /// <summary>
-    /// Converts the time to UTC.
-    /// </summary>
-    public static DateTime ToUtc(DateTime time) => time.Kind switch
-    {
-        DateTimeKind.Local => time.ToUniversalTime(),
-        DateTimeKind.Unspecified => DateTime.SpecifyKind(time, DateTimeKind.Utc),
-        _ => time,
-    };
 
     /// <summary>
     /// Returns true when the unit is a mass unit.

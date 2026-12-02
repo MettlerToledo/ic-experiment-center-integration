@@ -42,6 +42,8 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         [MaterialPortionRoleJson.Other] = "Other",
     };
 
+    private record struct StartedPhase(OperationGroupJson Group, DateTime Start, DateTime Completion);
+
     /// <inheritdoc />
     public async Task Convert(
         ExperimentJson experiment,
@@ -50,6 +52,7 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         CancellationToken cancellationToken = default)
     {
         var times = ExperimentTimes.From(experiment);
+        var startedStages = GetStartedStages(experiment.Process.Stages);
 
         var settings = new XmlWriterSettings
         {
@@ -64,9 +67,9 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         await writer.WriteStartElementAsync(null, "Experiment", null);
         await WriteExperimentAttributes(writer, experiment, times);
 
-        await WriteProcess(writer, experiment.Process, times, cancellationToken);
+        await WriteProcess(writer, experiment.Process, startedStages, times, cancellationToken);
         await WriteChemicals(writer, experiment.Materials);
-        await WriteEquipment(writer, experiment.Process.Stages);
+        await WriteEquipment(writer, startedStages.Select(started => started.Stage));
 
         if (experimentJsonWithTrends is not null)
         {
@@ -94,9 +97,38 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         await WriteAttribute(writer, "ExperimentStatus", ExperimentStatus);
     }
 
+    /// <summary>
+    /// Gets the stages and phases that started, stages and phases that never started are not exported.
+    /// </summary>
+    private static List<(StageJson Stage, List<StartedPhase> Phases)> GetStartedStages(IEnumerable<StageJson> stages)
+    {
+        var startedStages = new List<(StageJson Stage, List<StartedPhase> Phases)>();
+        foreach (var stage in stages)
+        {
+            var groups = stage.OperationGroups.Count > 0 ? stage.OperationGroups : new[] { new OperationGroupJson() };
+
+            var phases = new List<StartedPhase>();
+            foreach (var group in groups)
+            {
+                if (ExperimentTimes.GetPhaseTimes(stage, group) is { } phaseTimes)
+                {
+                    phases.Add(new StartedPhase(group, phaseTimes.Start, phaseTimes.Completion));
+                }
+            }
+
+            if (phases.Count > 0)
+            {
+                startedStages.Add((stage, phases));
+            }
+        }
+
+        return startedStages;
+    }
+
     private static async Task WriteProcess(
         XmlWriter writer,
         ProcessJson process,
+        List<(StageJson Stage, List<StartedPhase> Phases)> startedStages,
         ExperimentTimes times,
         CancellationToken cancellationToken)
     {
@@ -105,42 +137,35 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(process.TrackingId));
 
         await writer.WriteStartElementAsync(null, "Stages", null);
-        foreach (var stage in process.Stages)
+        foreach (var (stage, phases) in startedStages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await WriteStage(writer, stage, times);
+            await WriteStage(writer, stage, phases, times);
         }
 
         await writer.WriteEndElementAsync();
         await writer.WriteEndElementAsync();
     }
 
-    private static async Task WriteStage(XmlWriter writer, StageJson stage, ExperimentTimes times)
+    private static async Task WriteStage(XmlWriter writer, StageJson stage, List<StartedPhase> phases, ExperimentTimes times)
     {
         await writer.WriteStartElementAsync(null, "Stage", null);
         await WriteAttribute(writer, "StageType", GetStageTypeName(stage.StageType));
         await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(stage.TrackingId));
 
-        var groups = stage.OperationGroups.Count > 0 ? stage.OperationGroups : new[] { new OperationGroupJson() };
-
         await writer.WriteStartElementAsync(null, "Phases", null);
-        for (var index = 0; index < groups.Count; index++)
+        for (var index = 0; index < phases.Count; index++)
         {
-            await WritePhase(writer, stage, groups[index], index + 1, times);
+            await WritePhase(writer, phases[index], index + 1, times);
         }
 
         await writer.WriteEndElementAsync();
         await writer.WriteEndElementAsync();
     }
 
-    private static async Task WritePhase(
-        XmlWriter writer,
-        StageJson stage,
-        OperationGroupJson group,
-        int phaseNumber,
-        ExperimentTimes times)
+    private static async Task WritePhase(XmlWriter writer, StartedPhase phase, int phaseNumber, ExperimentTimes times)
     {
-        var (start, completion) = times.GetPhaseTimes(stage, group);
+        var (group, start, completion) = phase;
 
         await writer.WriteStartElementAsync(null, "Phase", null);
         await WriteAttribute(writer, "Name", $"Phase {phaseNumber}");
@@ -220,7 +245,7 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         await writer.WriteEndElementAsync();
     }
 
-    private static async Task WriteEquipment(XmlWriter writer, IList<StageJson> stages)
+    private static async Task WriteEquipment(XmlWriter writer, IEnumerable<StageJson> stages)
     {
         var equipment = GetDistinctEquipment(stages);
         if (equipment.Count == 0)
@@ -245,7 +270,7 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
     /// <summary>
     /// Gets the equipment of all stages, equipment used in several stages is listed once.
     /// </summary>
-    private static List<EquipmentJson> GetDistinctEquipment(IList<StageJson> stages)
+    private static List<EquipmentJson> GetDistinctEquipment(IEnumerable<StageJson> stages)
     {
         var trackingIds = new HashSet<Guid>();
         var equipment = new List<EquipmentJson>();

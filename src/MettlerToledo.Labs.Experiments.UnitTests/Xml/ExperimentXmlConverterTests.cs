@@ -41,7 +41,7 @@ public class ExperimentXmlConverterTests
     }
 
     [Fact]
-    public async Task Convert_ExperimentWithoutRecordedTimesAndEmptyProcessTrackingId_IsValidAgainstSchema()
+    public async Task Convert_ExperimentWithoutOperationsAndEmptyProcessTrackingId_IsValidAgainstSchema()
     {
         var experiment = MinimalExperiment();
 
@@ -108,16 +108,72 @@ public class ExperimentXmlConverterTests
     }
 
     [Fact]
-    public async Task Convert_StageWithoutOperationGroupsOrTimes_WritesOnePhaseWithExperimentTimes()
+    public async Task Convert_StageWithoutOperationGroups_WritesOnePhaseWithStageTimes()
     {
         var experiment = MinimalExperiment();
 
         var phase = (await ConvertToDocument(experiment)).Descendants("Phase").ShouldHaveSingleItem();
 
-        Attribute(phase, "StartTimeUTC").ShouldBe("2026-11-24T09:00:00Z");
-        Attribute(phase, "StartTimeRelative").ShouldBe("PT0S");
-        Attribute(phase, "CompletionTimeUTC").ShouldBe("2026-11-24T13:00:00Z");
-        Attribute(phase, "CompletionTimeRelative").ShouldBe("PT4H");
+        Attribute(phase, "StartTimeUTC").ShouldBe("2026-11-24T10:00:00Z");
+        Attribute(phase, "StartTimeRelative").ShouldBe("PT1H");
+        Attribute(phase, "CompletionTimeUTC").ShouldBe("2026-11-24T12:00:00Z");
+        Attribute(phase, "CompletionTimeRelative").ShouldBe("PT3H");
+    }
+
+    [Fact]
+    public async Task Convert_StageNeverStarted_WritesNoStage()
+    {
+        var experiment = FullExperiment();
+        var crystallization = experiment.Process.Stages[1];
+        crystallization.StartTimeUtc = null;
+        crystallization.CompletionTimeUtc = null;
+
+        var stages = (await ConvertToDocument(experiment)).Descendants("Stage").ToList();
+
+        stages.ShouldHaveSingleItem();
+        Attribute(stages[0], "StageType").ShouldBe("Reaction");
+    }
+
+    [Fact]
+    public async Task Convert_StageNeverStarted_WritesNoEquipmentOfStage()
+    {
+        var experiment = FullExperiment();
+        var crystallization = experiment.Process.Stages[1];
+        crystallization.StartTimeUtc = null;
+        crystallization.CompletionTimeUtc = null;
+        crystallization.EquipmentCollection.Clear();
+        crystallization.EquipmentCollection.Add(new InstrumentJson { TrackingId = Guid.NewGuid(), Model = "OptiMax" });
+
+        var equipment = (await ConvertToDocument(experiment)).Descendants("Equipment").ShouldHaveSingleItem();
+
+        Attribute(equipment, "Name").ShouldBe("EasyMax 102");
+    }
+
+    [Fact]
+    public async Task Convert_FirstPhaseNeverStarted_NumbersWrittenPhasesFromOne()
+    {
+        var experiment = MinimalExperiment();
+        var stage = experiment.Process.Stages[0];
+        stage.StartTimeUtc = null;
+        stage.CompletionTimeUtc = null;
+        stage.OperationGroups.Add(new OperationGroupJson());
+        stage.OperationGroups.Add(OperationGroup(Operation(StageStart, StageCompletion)));
+
+        var phase = (await ConvertToDocument(experiment)).Descendants("Phase").ShouldHaveSingleItem();
+
+        Attribute(phase, "Name").ShouldBe("Phase 1");
+        Attribute(phase, "StartTimeUTC").ShouldBe("2026-11-24T10:00:00Z");
+    }
+
+    [Fact]
+    public async Task Convert_PhaseStartedButNotCompleted_Throws()
+    {
+        var experiment = MinimalExperiment();
+        experiment.Process.Stages[0].CompletionTimeUtc = null;
+        using var output = new MemoryStream();
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            _converter.Convert(experiment, experimentJsonWithTrends: null, output, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -168,10 +224,50 @@ public class ExperimentXmlConverterTests
         chemicals[2].Element("MassAmount").ShouldNotBeNull().HasAttributes.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("ng", "MassAmount")]
+    [InlineData("ug", "MassAmount")]
+    [InlineData("kL", "VolumeAmount")]
+    [InlineData("cm3", "VolumeAmount")]
+    public async Task Convert_SchemaAmountUnit_WritesAmountWithUnit(string unit, string expectedElement)
+    {
+        var experiment = MinimalExperiment();
+        experiment.Materials.Add(Material("Water", MaterialPortionRoleJson.Solvent, new UnitValueJson { Value = 1, Unit = unit }));
+
+        var xml = await Convert(experiment, withTrends: false);
+
+        ShouldBeValid(xml);
+        var chemical = XDocument.Parse(xml).Descendants("Chemical").ShouldHaveSingleItem();
+        Attribute(chemical.Element(expectedElement).ShouldNotBeNull(), "Unit").ShouldBe(unit);
+    }
+
+    [Theory]
+    [InlineData("g/cm3", "g/cm3")]
+    [InlineData("μg/mL", "μg/mL")]
+    [InlineData("kg/L", "g/mL")]
+    public async Task Convert_DensityUnit_WritesSchemaDensityUnit(string unit, string expectedUnit)
+    {
+        var experiment = MinimalExperiment();
+        experiment.Materials.Add(Material(
+            "Water",
+            MaterialPortionRoleJson.Solvent,
+            new UnitValueJson { Value = 1, Unit = "mL" },
+            density: new UnitValueJson { Value = 1, Unit = unit }));
+
+        var xml = await Convert(experiment, withTrends: false);
+
+        ShouldBeValid(xml);
+        var density = XDocument.Parse(xml).Descendants("Density").ShouldHaveSingleItem();
+        Attribute(density, "Unit").ShouldBe(expectedUnit);
+    }
+
     [Fact]
     public async Task Convert_EquipmentUsedInSeveralStages_WritesItOnce()
     {
         var experiment = FullExperiment();
+        var crystallization = experiment.Process.Stages[1];
+        crystallization.StartTimeUtc = StageCompletion;
+        crystallization.CompletionTimeUtc = ExperimentCompletion;
 
         var equipment = (await ConvertToDocument(experiment)).Descendants("Equipment").ShouldHaveSingleItem();
 
@@ -204,18 +300,6 @@ public class ExperimentXmlConverterTests
         var document = await ConvertToDocument(experiment, withTrends: false);
 
         document.Descendants("Trends").ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Convert_NoTimesAtAll_Throws()
-    {
-        var experiment = MinimalExperiment();
-        experiment.InProgressTime = null;
-        experiment.ConcludedTime = null;
-        using var output = new MemoryStream();
-
-        await Should.ThrowAsync<InvalidOperationException>(() =>
-            _converter.Convert(experiment, experimentJsonWithTrends: null, output, TestContext.Current.CancellationToken));
     }
 
     private async Task<string> Convert(ExperimentJson experiment, bool withTrends)
@@ -267,7 +351,7 @@ public class ExperimentXmlConverterTests
     private static XmlSchemaSet LoadSchema()
     {
         var schemas = new XmlSchemaSet();
-        using var stream = typeof(ExperimentXmlConverterTests).Assembly.GetManifestResourceStream("ExperimentExportSchema.xsd")
+        using var stream = typeof(ExperimentXmlConverter).Assembly.GetManifestResourceStream("ExperimentExportSchema.xsd")
             .ShouldNotBeNull();
         using var reader = XmlReader.Create(stream);
         schemas.Add(null, reader);
@@ -287,7 +371,13 @@ public class ExperimentXmlConverterTests
             ConcludedTime = ExperimentCompletion,
         };
         experiment.Process.ProcessType = ProcessTypeJson.Synthesis;
-        experiment.Process.Stages.Add(new StageJson { TrackingId = StageTrackingId, StageType = StageTypeJson.CrystallizationStage });
+        experiment.Process.Stages.Add(new StageJson
+        {
+            TrackingId = StageTrackingId,
+            StageType = StageTypeJson.CrystallizationStage,
+            StartTimeUtc = StageStart,
+            CompletionTimeUtc = StageCompletion,
+        });
         return experiment;
     }
 

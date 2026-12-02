@@ -25,10 +25,4 @@
     <ProjectReference Include="..\MettlerToledo.Labs.Experiments.Schemas\MettlerToledo.Labs.Experiments.Schemas.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Include="..\MettlerToledo.Labs.Experiments.Converters\Legacy\ExperimentExportSchema.xsd">
-      <LogicalName>ExperimentExportSchema.xsd</LogicalName>
-    </EmbeddedResource>
-  </ItemGroup>
-
 </Project>
