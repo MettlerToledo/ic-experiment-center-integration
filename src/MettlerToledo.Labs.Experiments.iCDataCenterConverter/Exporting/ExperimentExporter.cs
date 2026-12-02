@@ -3,6 +3,7 @@
 using System.Text.RegularExpressions;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
+using MettlerToledo.Labs.Experiments.Converters.Xml;
 using Microsoft.Extensions.Logging;
 
 namespace MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
@@ -17,6 +18,7 @@ public sealed partial class ExperimentExporter : IExperimentExporter
     private readonly IExperimentsPublicApiClient _client;
     private readonly IExportDirectoryCreator _directoryCreator;
     private readonly IExportFileWriter _fileWriter;
+    private readonly IExperimentXmlConverter _xmlConverter;
     private readonly ILogger<ExperimentExporter> _logger;
 
     /// <summary>
@@ -26,19 +28,18 @@ public sealed partial class ExperimentExporter : IExperimentExporter
         IExperimentsPublicApiClient client,
         IExportDirectoryCreator directoryCreator,
         IExportFileWriter fileWriter,
+        IExperimentXmlConverter xmlConverter,
         ILogger<ExperimentExporter> logger)
     {
         _client = client;
         _directoryCreator = directoryCreator;
         _fileWriter = fileWriter;
+        _xmlConverter = xmlConverter;
         _logger = logger;
     }
 
     /// <inheritdoc />
-    public async Task Export(
-        Guid experimentId,
-        IReadOnlyCollection<ExportFileType> fileTypes,
-        CancellationToken cancellationToken)
+    public async Task Export(Guid experimentId, IReadOnlyCollection<ExportFileType> fileTypes, CancellationToken cancellationToken)
     {
         var experiment = await _client.GetExperiment(experimentId, cancellationToken);
         var experimentName = string.IsNullOrWhiteSpace(experiment.Name) ? experimentId.ToString() : experiment.Name;
@@ -90,6 +91,17 @@ public sealed partial class ExperimentExporter : IExperimentExporter
                 cancellationToken));
         }
 
+        if (fileTypes.Contains(ExportFileType.Xml))
+        {
+            fileExports.Add(() => ExportFile(
+                experimentId,
+                experimentName,
+                $"{experimentName}.xml",
+                () => _client.DownloadExperimentJson(experimentId, cancellationToken),
+                cancellationToken,
+                (experimentJson, output, token) => _xmlConverter.Convert(experiment, experimentJson, output, token)));
+        }
+
         if (fileTypes.Contains(ExportFileType.Spc) || fileTypes.Contains(ExportFileType.Csv))
         {
             fileExports.AddRange(await GetAnalyticalDataFileExports(experimentId, experimentName, experiment, fileTypes, cancellationToken));
@@ -118,13 +130,20 @@ public sealed partial class ExperimentExporter : IExperimentExporter
         string experimentName,
         string fileName,
         Func<Task<DownloadedFile>> download,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<Stream, Stream, CancellationToken, Task>? convert = null)
     {
         try
         {
             using var downloadedFile = await download();
             var directory = _directoryCreator.CreateDirectory(experimentName);
-            var filePath = await _fileWriter.Write(directory, fileName, downloadedFile.Content, cancellationToken);
+            var filePath = convert is null
+                ? await _fileWriter.Write(directory, fileName, downloadedFile.Content, cancellationToken)
+                : await _fileWriter.Write(
+                    directory,
+                    fileName,
+                    (output, token) => convert(downloadedFile.Content, output, token),
+                    cancellationToken);
 
             _logger.LogDebug("Exported {FilePath}.", filePath);
         }

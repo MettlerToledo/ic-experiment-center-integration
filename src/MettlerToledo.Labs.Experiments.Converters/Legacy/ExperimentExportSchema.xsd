@@ -1,0 +1,2287 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<!-- ========================================== -->
+<!-- Mettler Toledo AutoChem                    -->
+<!-- Export Experiment XML Schema Specification -->
+<!-- Version 3.0 (June 11th, 2020)              -->
+<!-- ========================================== -->
+<!-- In general the Actual Values are the last entered values. For automated operations Durations and Amounts these are generally overriden with the system 
+     observed values. These parameters have specific comments indicating that the values are the system determined values. -->
+<xs:schema elementFormDefault="qualified" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="Experiment" type="ExperimentType" />
+  <xs:complexType name="ExperimentType">
+    <xs:complexContent>
+      <xs:extension base="AnnotatedBaseType">
+        <xs:sequence>
+          <xs:element name="TimeMarkers" type="TimeMarkersType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Process" type="ProcessType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Chemicals" type="ChemicalsType" minOccurs="0" maxOccurs="1" />
+          
+          <!--In the input schema file, substances had a few member elements I did not understand 
+              so I did not use them here. Need to investigate.--> 
+          <xs:element name="Substances" type="SubstancesType" minOccurs="0" maxOccurs="1" />
+          
+          <xs:element name="CustomMetadata" type="xs:anyType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="ICLinkedExperiments" type="ICLinkedExperimentsType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="EquipmentCollection" type="EquipmentCollectionType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Trends" type="TrendsType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="SchemaVersion" type="xs:string" use="required" />
+        <xs:attribute name="UniqueElnId" type="xs:string" use="required" />
+        <xs:attribute name="Name" type="xs:string" use="optional" />
+        <xs:attribute name="Suffix" type="xs:string" use="optional" />
+        <xs:attribute name="User" type="xs:string" use="optional" />
+        <xs:attribute name="Project" type="xs:string" use="optional" />
+        <xs:attribute name="StartTimeUTC" type="xs:dateTime" use="optional" />
+        <xs:attribute name="CompletionTimeUTC" type="xs:dateTime" use="optional" />
+        <xs:attribute name="TimeZone" type="xs:string" use="optional" />
+        <xs:attribute name="ExecutedOnMachineName" type="xs:string" use="optional" />
+        <xs:attribute name="Application" type="ApplicationType" use="required" />
+        <xs:attribute name="ApplicationVersion" type="xs:string" use="optional" />
+        <xs:attribute name="ExperimentStatus" type="xs:string" use="optional" />
+        <!-- The threshold used for determining if a period of inactivity in the procedure should be considered a hold. -->
+        <xs:attribute name="HoldThreshold" type="xs:duration" use="optional" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ProcessType">
+    <xs:complexContent>
+      <xs:extension base="AnnotatedBaseType">
+        <xs:sequence>
+          <xs:element name="Stages" type="StagesType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="ProcessType" type="ProcessTypeEnumeration" use="required" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="StagesType">
+    <xs:sequence>
+      <xs:element name="Stage" type="StageType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="StageType">
+    <xs:complexContent>
+      <xs:extension base="AnnotatedBaseType">
+        <xs:sequence>
+          <xs:element name="Phases" type="PhasesType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="StageType" type="StageTypeEnumeration" use="required" />
+        <xs:attribute name="StageSubtype" type="StageSubtypeType" use="optional" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="PhasesType">
+    <xs:sequence>
+      <xs:element name="Phase" type="PhaseType" minOccurs="1" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="PhaseType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="OperationSequences" type="OperationSequencesType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="Name" type="xs:string" use="required" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="OperationSequencesType">
+    <xs:sequence>
+      <xs:element name="OperationSequence" type="OperationSequenceType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="OperationSequenceType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="CentrifugeOperation" type="CentrifugeOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ChromatographyOperation" type="ChromatographyOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ConcentrateOperation" type="ConcentrateOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="DischargeOperation" type="DischargeOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="DryOperation" type="DryOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="FilterOperation" type="FilterOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="HomogenizeOperation" type="HomogenizeOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="HydrocycloneOperation" type="HydrocycloneOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="InertOperation" type="InertOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="MillOperation" type="MillOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="PackAndLabelOperation" type="PackAndLabelOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="PressureAdjustOperation" type="PressureAdjustOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="RecirculateOperation" type="RecirculateOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="RinseOperation" type="RinseOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="SeparateOperation" type="SeparateOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="SieveOperation" type="SieveOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="TransferOperation" type="TransferOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="WashOperation" type="WashOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="WetMillOperation" type="WetMillOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ControlPHOperation" type="ControlPHOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="DoseAtRateOperation" type="DoseAtRateOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="DistillOperation" type="DistillRefluxOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="EndExperimentOperation" type="EndExperimentOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="HeatCoolOperation" type="HeatCoolOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="HfCalDeterminationOperation" type="HfCalDeterminationOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="AddAtOnceOperation" type="AddAtOnceOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="OperatorMessageOperation" type="OperatorMessageOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="PauseOperation" type="PauseOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="QuickCalDeterminationOperation" type="QuickCalDeterminationOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="RecordVirtualVolumeOperation" type="RecordVirtualVolumeOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="RefluxOperation" type="DistillRefluxOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ResetIntegralQrRtcOperation" type="ResetIntegralQrRtcOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="RTCalDeterminationOperation" type="RTCalDeterminationOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="SettleOperation" type="SettleOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="StirOperation" type="StirOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="TakeSampleOperation" type="TakeSampleOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="WaitOperation" type="WaitOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="SetTimeMarkerOperation" type="SetTimeMarkerOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ChangeSafetyLimitsOperation" type="ChangeSafetyLimitsOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="SetTrControlParameterOperation" type="SetTrControlParameterOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="iCChangeSampleIntervalOperation" type="iCChangeSampleIntervalOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="iCPauseExperimentOperation" type="iCOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="iCContinueExperimentOperation" type="iCOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="iCStopExperimentOperation" type="iCOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ControlFCEOperation" type="ControlFCEOperationType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="ControlBalanceOperation" type="ControlBalanceOperationType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:choice>
+  </xs:complexType>
+  <xs:complexType abstract="true" name="BaseType">
+    <xs:attribute name="Comment" type="xs:string" use="optional" />
+    <xs:attribute name="TrackingId" type="UuidType" use="required" />
+  </xs:complexType>
+  <xs:complexType name="NotesType">
+    <xs:sequence>
+      <xs:element name="Note" type="AnnotationType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TimeMarkersType">
+    <xs:sequence>
+      <xs:element name="TimeMarker" type="TimeMarkerType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType abstract="true" name="AnnotatedBaseType">
+    <xs:complexContent>
+      <xs:extension base="BaseType">
+        <xs:sequence>
+          <xs:element name="Notes" type="NotesType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType abstract="true" name="OperationType">
+    <xs:complexContent>
+      <xs:extension base="AnnotatedBaseType">
+        <xs:sequence>
+          <xs:element name="TrendValues" type="OperationTrendValuesType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="StartTimeUTC" type="xs:dateTime" use="required" />
+        <xs:attribute name="StartTimeRelative" type="xs:duration" use="required" />
+        <xs:attribute name="CompletionTimeUTC" type="xs:dateTime" use="required" />
+        <xs:attribute name="CompletionTimeRelative" type="xs:duration" use="required" />
+        <xs:attribute name="CompletionStatus" type="CompletionStatusType" use="required" />
+        <xs:attribute name="StartedOnTouchScreen" type="xs:boolean" use="optional" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="OperationTrendValuesType">
+    <xs:all>
+      <xs:element name="Tr" type="OperationTrendValueType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="Tj" type="OperationTrendValueType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="R" type="OperationTrendValueType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="Mr" type="OperationTrendValueType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="Vr" type="OperationTrendValueType" minOccurs="0" maxOccurs="1" />
+    </xs:all>
+  </xs:complexType>
+  <xs:complexType name="OperationTrendValueType">
+    <xs:attribute name="ValueAtStart" type="xs:double" use="required" />
+    <xs:attribute name="ValueAtCompletion" type="xs:double" use="required" />
+    <xs:attribute name="Unit" type="xs:string" use="required" />
+  </xs:complexType>
+  <xs:complexType name="InteractiveOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="InteractiveOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="InteractiveOperationParametersType">
+    <xs:sequence>
+      <xs:element name="RequiresUserInteraction" type="xs:boolean" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TimeMarkerType">
+    <xs:attribute name="OccurrenceTimeUTC" type="xs:dateTime" use="required" />
+    <xs:attribute name="TimeMarkerName" type="xs:string" use="required" />
+  </xs:complexType>
+  <xs:complexType name="AnnotationType">
+    <xs:attribute name="OccurrenceTimeUTC" type="xs:dateTime" use="required" />
+    <xs:attribute name="Note" type="xs:string" use="required" />
+  </xs:complexType>
+
+  <!--Start Manual S88 Operations-->
+
+  <xs:complexType name="CentrifugeOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="CentrifugeOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="CentrifugeOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Speed"          type="RotationSpeedParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="FlowRate"       type="FlowRateParameterType"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="Pressure"       type="PressureParameterType"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="Temperature"    type="TemperatureParameterType"   minOccurs="0" maxOccurs="1" />
+          <xs:element name="CakeHeight "    type="LengthParameterType"        minOccurs="0" maxOccurs="1" />
+          <xs:element name="Solid"          type="ChemicalTypeReference"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="SolidAmount"    type="AmountParameterType"        minOccurs="0" maxOccurs="1" />
+          <xs:element name="Filtrate"       type="ChemicalTypeReference"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="FiltrateAmount" type="AmountParameterType"        minOccurs="0" maxOccurs="1" />
+          <xs:element name="Duration"       type="DurationParameterType"      minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="ChromatographyOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="ChromatographyOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="ChromatographyOperationParameterType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="ColumnSize"            type="StringMax150Type"         minOccurs="0" maxOccurs="1"/>
+          <xs:element name="ColumnType"            type="ColumnTypeEnumeration"    minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Detector_Wavelength"   type="StringMax150Type"         minOccurs="0" maxOccurs="1"/>
+          <xs:element name="StationaryPhase"       type="StringMax150Type"         minOccurs="0" maxOccurs="1"/>
+          <xs:element name="StationaryPhaseAmount" type="AmountParameterType"      minOccurs="0" maxOccurs="1"/>
+          <xs:element name="MobilePhase"           type="StringMax2000Type"        minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Temperature"           type="TemperatureParameterType" minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Pressure"              type="PressureParameterType"    minOccurs="0" maxOccurs="1"/>
+          <xs:element name="FlowRate"              type="FlowRateParameterType"    minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Gradient"              type="StringMax2000Type"        minOccurs="0" maxOccurs="1"/>
+          <xs:element name="ColumnLoading"         type="StringMax150Type"         minOccurs="0" maxOccurs="1"/>
+          <xs:element name="RetentionFactor"       type="StringMax2000Type"        minOccurs="0" maxOccurs="1"/>
+          <xs:element name="ColumnVolumes"         type="VolumeParameterType"      minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="ConcentrateOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="ConcentrateOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="ConcentrateOperationParameterType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Temperature"   type="TemperatureParameterType"   minOccurs="0" maxOccurs="1"/>
+          <xs:element name="WithVacuum"    type="xs:boolean"                 minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Pressure"      type="PressureParameterType"      minOccurs="0" maxOccurs="1"/>
+          <xs:element name="RotationSpeed" type="RotationSpeedParameterType" minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Chemical"      type="ChemicalTypeReference"      minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Description"   type="StringMax150Type"           minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Amount"        type="AmountParameterType"        minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Duration"      type="DurationParameterType"      minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="DischargeOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="DischargeOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="DischargeOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Chemical" type="ChemicalTypeReference" minOccurs="0" maxOccurs="1" />
+          <!-- The last amount entered by the user. -->
+          <xs:element name="Amount" type="AmountParameterType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="DryOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="DryOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="DryOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <!-- The last duration entered by the user. -->
+          <xs:element name="Temperature"             type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="WithVacuum"              type="xs:boolean" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Pressure"                type="PressureParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Speed"                   type="RotationSpeedParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="CarrierGas"              type="CarrierGasTypeEnumeration" minOccurs="0" maxOccurs="1" />
+          <xs:element name="FlowRate"                type="FlowRateParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="WithHumidification"      type="xs:boolean" minOccurs="0" maxOccurs="1" />
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="WetContent"                type="ChemicalTypeReference"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="WetAmount"                  type="AmountParameterType"        minOccurs="0" maxOccurs="1" />
+          <xs:element name="DryContent"                type="ChemicalTypeReference"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="DryAmount"                  type="AmountParameterType"        minOccurs="0" maxOccurs="1" />
+          <xs:element name="Duration"                type="DurationParameterType" minOccurs="0" maxOccurs="1" />
+       </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="FilterOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="FilterOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="FilterOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Temperature"             type="TemperatureParameterType"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="Recirculate"             type="xs:boolean"                  minOccurs="0" maxOccurs="1" />
+          <xs:element name="WithVacuum"              type="xs:boolean"                  minOccurs="0" maxOccurs="1" />
+          <xs:element name="Pressure"                type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="FlowRate"                type="FlowRateParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="CakeHeight"              type="LengthParameterType"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="Solid"                   type="ComponentRoleEnumeration"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="SolidContent"            type="ChemicalTypeReference"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="SolidAmount"             type="AmountParameterType"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="Filtrate"                type="ComponentRoleEnumeration"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="FiltrateContent"         type="ChemicalTypeReference"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="FiltrateAmount"          type="AmountParameterType"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="Diameter"                type="LengthParameterType"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="FilterAid"               type="ChemicalTypeReference"       minOccurs="0" maxOccurs="1" />
+					<xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+					<!-- The last duration entered by the user. -->
+          <xs:element name="Duration"                type="DurationParameterType"       minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="HomogenizeOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="HomogenizeOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="HomogenizeOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Speed"                   type="RotationSpeedParameterType"  minOccurs="0" maxOccurs="1" />
+          <xs:element name="GasFlowRateInjector"  type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="GasFlowRateMill"      type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="SolidFeedRate"           type="MassRateParameterType"       minOccurs="0" maxOccurs="1" />          
+          <xs:element name="InjectorPressure"        type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="MillPressure"            type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="Temperature"             type="TemperatureParameterType"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Duration"                type="DurationParameterType"       minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="HydrocycloneOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="HydrocycloneOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="HydrocycloneOperationParameterType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="CycloneSetup"            type="StringMax500Type"            minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Speed"                   type="RotationSpeedParameterType"  minOccurs="0" maxOccurs="1"/>
+          <xs:element name="FeedFlowRate"            type="FlowRateParameterType"       minOccurs="0" maxOccurs="1"/>
+          <xs:element name="DissolutionTemperature"  type="TemperatureParameterType"    minOccurs="0" maxOccurs="1"/>
+          <xs:element name="CoolingTemperature"      type="TemperatureParameterType"    minOccurs="0" maxOccurs="1"/>
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1"/>
+          <xs:element name="TheoreticalTurnover"     type="Decimal0To100Type"           minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Duration"                type="DurationParameterType"       minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="InertOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="InertOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="InertOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <!-- The last duration entered by the user. -->
+          <xs:element name="InertGas" type="InertGasTypeEnumeration" minOccurs="0" maxOccurs="1" />
+          <xs:element name="O2Target" type="StringMax50Type"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="Duration" type="DurationParameterType"   minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="MillOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="MillOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="MillOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="MillSetup"               type="StringMax500Type"            minOccurs="0" maxOccurs="1" />
+          <xs:element name="Speed"                   type="RotationSpeedParameterType"  minOccurs="0" maxOccurs="1" />
+          <xs:element name="GasFlowRateInjector"     type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="GasFlowRateMill"         type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="SolidFeedRate"           type="MassRateParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="InjectorPressure"        type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="MillPressure"            type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="VibrationFrequency"      type="FrequencyParameterType"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="Torque"                  type="TorqueParameterType"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="Temperature"             type="TemperatureParameterType"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Duration"                type="DurationParameterType"       minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="PackAndLabelOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="PackAndLabelOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="PackAndLabelOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="InertGas" type="InertGasTypeEnumeration" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="PressureAdjustOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="PressureAdjustOperationParamertersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="PressureAdjustOperationParamertersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Pressure" type="PressureParameterType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="RecirculateOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="RecirculateOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="RecirculateOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Pressure"                type="PressureParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="FlowRate"                type="FlowRateParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Cycles"                  type="Decimal0To100Type"           minOccurs="0" maxOccurs="1" />
+          <xs:element name="Duration"                type="DurationParameterType"       minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="RinseOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="RinseOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="RinseOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Chemical"       type="ChemicalTypeReference" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Amount"         type="AmountParameterType"   minOccurs="0" maxOccurs="1" />
+          <xs:element name="NumberOfRinses" type="Decimal0To100Type"     minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="SeparateOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="SeparateOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  
+  <xs:complexType name="SeparateOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="UpperLayer"                   type="LayerTypeEnumeration"     minOccurs="0" maxOccurs="1" />
+          <xs:element name="UpperLayerContent"            type="ChemicalTypeReference"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="UpperLayerDescription"        type="StringMax150Type"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="UpperLayerAmount"             type="AmountParameterType"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="IntermediateLayer"            type="LayerLocationEnumeration" minOccurs="0" maxOccurs="1" />
+          <xs:element name="IntermediateLayerContent"     type="ChemicalTypeReference"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="IntermediateLayerDescription" type="StringMax150Type"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="IntermediateLayerAmount"      type="AmountParameterType"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="LowerLayer"                   type="LayerTypeEnumeration"     minOccurs="0" maxOccurs="1" />
+          <xs:element name="LowerLayerContent"            type="ChemicalTypeReference"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="LowerLayerDescription"        type="StringMax150Type"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="LowerLayerAmount"             type="AmountParameterType"      minOccurs="0" maxOccurs="1" />
+          <!-- The last duration entered by the user. -->
+          <xs:element name="Duration"                     type="DurationParameterType"    minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="SieveOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="SieveOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="SieveOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="TransferOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="TransferOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="TransferOperationParameterType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="TransferFrom" type="StringMax150Type"      minOccurs="0" maxOccurs="1"/>
+          <xs:element name="TransferTo"   type="StringMax150Type"      minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Duration"     type="DurationParameterType" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="WashOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="WashOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="WashOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="WashDescription" type="DescriptionType" minOccurs="0" maxOccurs="1" />
+					<xs:element name="WashType" type="WashTypeEnumeration" minOccurs="0" maxOccurs="1" />
+					<xs:element name="Temperature" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Pressure" type="PressureParameterType"  minOccurs="0" maxOccurs="1" />
+          <xs:element name="WithVacuum" type="xs:boolean" minOccurs="0" maxOccurs="1" />
+          <xs:element name="FlowRate" type="FlowRateParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="WashSolvent" type="ChemicalTypeReference" minOccurs="0" maxOccurs="1" />
+          <!-- The last amount entered by the user. -->
+          <xs:element name="WashSolventAmount" type="AmountParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Filtrate" type="ChemicalTypeReference" minOccurs="0" maxOccurs="1" />
+          <!-- The last amount entered by the user. -->
+          <xs:element name="FiltrateAmount" type="AmountParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+          <!-- The last duration entered by the user. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType name="WetMillOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="WetMillOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="WetMillOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="MillSetup"               type="StringMax500Type"            minOccurs="0" maxOccurs="1"/>
+          <xs:element name="Speed"                   type="RotationSpeedParameterType"  minOccurs="0" maxOccurs="1" />
+          <xs:element name="FlowRate"                type="FlowRateParameterType"       minOccurs="0" maxOccurs="1" />
+          <xs:element name="VibrationFrequency"      type="FrequencyParameterType"      minOccurs="0" maxOccurs="1" />
+          <xs:element name="Torque"                  type="TorqueParameterType"         minOccurs="0" maxOccurs="1" />
+          <xs:element name="Temperature"             type="TemperatureParameterType"    minOccurs="0" maxOccurs="1" />
+          <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="TheoreticalTurnover"     type="Decimal0To100Type"           minOccurs="0" maxOccurs="1"/>
+          <!-- The last duration entered by the user. -->
+          <xs:element name="Duration"                type="DurationParameterType"       minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!--End Manual S88 Operations-->
+
+  <!--Control pH operation-->
+
+  <xs:complexType name="ControlPHOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="ControlPHOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="ControlPHOperationParametersType">
+		<xs:choice minOccurs="1" maxOccurs="1">
+			<xs:element name="RampByRateParameterSet"      type="ControlPHRampByRateParameterSetType"/>
+			<xs:element name="HoldActualValueParameterSet" type="ControlPHHoldActualValueParameterSetType"/>
+			<xs:element name="SwitchOffParameterSet"       type="EmptyParametersType"/>
+		</xs:choice>
+	</xs:complexType>
+
+	<xs:complexType name="ControlPHDosingParameterSetType">
+		<xs:sequence>
+			<xs:element name="Chemical"             type="ChemicalTypeReference" minOccurs="1" maxOccurs="1"/>
+			<xs:element name="MixingTime"           type="DurationParameterType" minOccurs="1" maxOccurs="1"/>
+			<xs:element name="MaxPHDosingAmount"    type="AmountParameterType"   minOccurs="0" maxOccurs="1"/>
+			<xs:element name="PHStabilityCriterium" type="PHRateParameterType"   minOccurs="1" maxOccurs="1"/>
+		</xs:sequence>
+		<xs:attribute name="PHDosingType"   type="PHDosingTypeEnumeration" use="required" />
+		<xs:attribute name="MinPHDeviation" type="xs:double"               use="required" />
+		<xs:attribute name="MinActivation"  type="xs:double"               use="optional" />
+	</xs:complexType>
+
+	<xs:complexType name="ControlPHRampByRateParameterSetType">
+		<xs:complexContent>
+			<xs:extension base="ControlPHDosingParameterSetType">
+				<xs:sequence>
+					<xs:element name="Rate" type="PHRateParameterType"/>
+				</xs:sequence>
+				<xs:attribute name="PHEndValue" type="xs:double" use="required"/>
+			</xs:extension>
+		</xs:complexContent>
+	</xs:complexType>
+
+	<xs:complexType name="ControlPHHoldActualValueParameterSetType">
+		<xs:complexContent>
+			<xs:extension base="ControlPHDosingParameterSetType"/>
+		</xs:complexContent>
+	</xs:complexType>
+
+	<!--End Control pH operation-->
+
+	<xs:complexType name="DoseAtRateOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="DoseAtRateOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DoseAtRateOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Chemical" type="ChemicalTypeReference" minOccurs="1" maxOccurs="1" />
+          <xs:choice>
+            <xs:element name="AutomaticParameterSet"                               type="DoseAtRateAutomaticParameterSetType"                  minOccurs="1" maxOccurs="1" />
+            <xs:element name="AutomaticSetpointControlledByExpressionParameterSet" type="DoseToSetpointControlledByExpressionParameterSetType" minOccurs="1" maxOccurs="1" />
+            <xs:element name="AutomaticRateControlledByExpressionParameterSet"     type="DoseAtRateControlledByExpressionParameterSetType"     minOccurs="1" maxOccurs="1" />
+            <xs:element name="ManualParameterSet"                                  type="DoseAtRateManualParameterSetType"                     minOccurs="1" maxOccurs="1" />
+          </xs:choice>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DoseAtRateParameterSetType">
+    <xs:sequence>
+      <!-- For automated dose a rate this is amount observed by the system.
+               For manual dosing this is the last value entered by the user. -->
+      <xs:element name="Amount" type="AmountParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:choice>
+        <xs:sequence>
+          <xs:element name="Rate" type="AmountRateParameterType" minOccurs="1" maxOccurs="1" />
+          <!-- The actual duration as observed by the system. 
+          For manual dose at rate the observed duration may have been updated by the user in the message prompt. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <!-- For automated dose a rate this is the actual duration required by the operation.
+                   For manual dosing this is the last value entered by the user. -->
+        <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="DoseAtRateAutomaticParameterSetType">
+    <xs:complexContent>
+      <xs:extension base="DoseAtRateParameterSetType">
+        <xs:sequence>
+          <xs:element name="HoldExpression" type="BooleanConditionType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DoseAtRateManualParameterSetType">
+    <xs:complexContent>
+      <xs:extension base="DoseAtRateParameterSetType" />
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DoseExpressionParameterSetType">
+    <xs:sequence>
+      <xs:element name="EndCondition"                         type="BooleanConditionType"        minOccurs="1" maxOccurs="1" />
+      <xs:element name="HoldExpression"                       type="BooleanConditionType"        minOccurs="0" maxOccurs="1" />
+      <xs:element name="MaximumDosedAmount"                   type="AmountParameterType"         minOccurs="0" maxOccurs="1" />
+      <xs:element name="MaximumDosedAmountThenPauseProcedure" type="xs:boolean"                  minOccurs="0" maxOccurs="1" />
+      <xs:element name="MaximumDosingRate"                    type="AmountRateParameterType"     minOccurs="0" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration"                             type="DurationParameterType"       minOccurs="1" maxOccurs="1" />
+      <!-- The actual amount dosed during the by expression dosing operation as observed by the system. -->
+      <xs:element name="Amount"                               type="AmountParameterType"         minOccurs="1" maxOccurs="1" />
+      <xs:element name="EndConditionDescription"              type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="DoseToSetpointControlledByExpressionParameterSetType">
+    <xs:complexContent>
+      <xs:extension base="DoseExpressionParameterSetType" >
+        <xs:sequence>
+          <xs:choice>
+            <xs:element name="AmountExpression" type="xs:string" minOccurs="1" maxOccurs="1" />
+          </xs:choice>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DoseAtRateControlledByExpressionParameterSetType">
+    <xs:complexContent>
+      <xs:extension base="DoseExpressionParameterSetType" >
+        <xs:sequence>
+          <xs:choice>
+            <xs:element name="RateExpression" type="xs:string" minOccurs="1" maxOccurs="1" />
+          </xs:choice>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DistillRefluxOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="DistillRefluxOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DistillRefluxOperationParameterType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="RampByDurationParameterSet" type="DistillRefluxOperationRampByDurationParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="RampByRateParameterSet" type="DistillRefluxOperationRampByRateParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="RampByDeltaTParameterSet" type="DistillRefluxOperationRampByDeltaTParameterSetType" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="DistillRefluxOperationRampByDeltaTParameterSetType">
+    <xs:sequence>
+      <xs:element name="EndValue" type="TemperatureParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="Tj-Tr" type="TemperatureDifferenceParameterType" minOccurs="1" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="DistillRefluxOperationRampByDurationParameterSetType">
+    <xs:complexContent>
+      <xs:extension base="DistillRefluxOperationEndValueParameterSetType">
+        <xs:sequence>
+          <xs:element name="AsFastAsPossible" type="xs:boolean" minOccurs="0" maxOccurs="1" />
+          <!-- The actual duration of the operation as observed by the system. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DistillRefluxOperationRampByRateParameterSetType">
+    <xs:complexContent>
+      <xs:extension base="DistillRefluxOperationEndValueParameterSetType">
+        <xs:sequence>
+          <xs:element name="Rate" type="TemperatureRateParameterType" minOccurs="1" maxOccurs="1" />
+          <!-- The actual duration of the operation as observed by the system. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType abstract="true" name="DistillRefluxOperationEndValueParameterSetType">
+    <xs:sequence>
+      <xs:choice minOccurs="1" maxOccurs="1">
+        <xs:element name="EndValue" type="TemperatureParameterType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="EndValueExpression" type="xs:string" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+      <xs:element name="EndCondition" type="BooleanConditionType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="EndValueStableBand" type="TemperatureDifferenceParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="HeatCoolOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationParametersType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="RampByDurationParameterSet" type="HeatCoolOperationRampByDurationParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="RampByRateParameterSet" type="HeatCoolOperationRampByRateParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="NonlinearTrRampParameterSet" type="HeatCoolOperationNonlinearTrRampParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="SetPointControlledByExpressionParameterSet" type="HeatCoolOperationSetPointControlledByExpressionParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="OffParameterSet" type="EmptyParametersType" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationEndValueParameterSetType" abstract="true">
+    <xs:sequence>
+      <xs:choice minOccurs="1" maxOccurs="1">
+        <xs:element name="EndValue" type="TemperatureParameterType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="EndValueExpression" type="xs:string" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+      <xs:element name="EndCondition" type="BooleanConditionType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="EndValueStableBand" type="TemperatureDifferenceParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationRampParameterSetType" abstract="true">
+    <xs:complexContent>
+      <xs:extension base="HeatCoolOperationEndValueParameterSetType">
+        <xs:attribute name="TemperatureControlMode" type="TemperatureControlModeEnumeration"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationRampByDurationParameterSetType" >
+    <xs:complexContent>
+      <xs:extension base="HeatCoolOperationRampParameterSetType">
+        <xs:sequence>
+          <xs:element name="AsFastAsPossible" type="xs:boolean" minOccurs="0" maxOccurs="1" />
+          <!-- The actual duration of the operation as observed by the system. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationRampByRateParameterSetType" >
+    <xs:complexContent>
+      <xs:extension base="HeatCoolOperationRampParameterSetType">
+        <xs:sequence>
+          <xs:element name="Rate" type="TemperatureRateParameterType" minOccurs="1" maxOccurs="1" />
+          <!-- The actual duration of the operation as observed by the system. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationNonlinearTrRampParameterSetType" >
+    <xs:complexContent>
+      <xs:extension base="HeatCoolOperationEndValueParameterSetType">
+        <xs:sequence>
+          <!-- The actual duration of the operation as observed by the system. -->
+          <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+          <xs:element name="Exponent" type="xs:double" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="TemperatureControlMode" type="TemperatureControlModeEnumeration" fixed="Tr"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HeatCoolOperationSetPointControlledByExpressionParameterSetType">
+    <xs:sequence>
+      <xs:element name="SetPointExpression" type="xs:string" minOccurs="1" maxOccurs="1" />
+      <xs:element name="AllowedTemperatureMin" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="AllowedTemperatureMax" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="EndCondition" type="BooleanConditionType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="TemperatureControlMode" type="TemperatureControlModeEnumeration"/>
+  </xs:complexType>
+  <xs:complexType name="AddAtOnceOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="AddAtOnceOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="AddAtOnceOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="InteractiveOperationParametersType">
+        <xs:sequence>
+          <xs:element name="Chemical" type="ChemicalTypeReference" />
+          <!-- The actual amount dosed as observed by the system. -->
+          <xs:element name="Amount" type="AmountParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="OperatorMessageOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="OperatorMessageOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="OperatorMessageOperationParametersType">
+    <xs:sequence>
+      <xs:element name="Message" type="xs:string" minOccurs="1" maxOccurs="1" />
+      <xs:element name="Observation" type="xs:string" minOccurs="1" maxOccurs="1" />
+      <xs:element name="WaitForUserAcknowledgement" type="xs:boolean" minOccurs="1" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="SettleOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="SettleOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="SettleOperationParametersType">
+    <xs:sequence>
+      <xs:element name="ManualCompletion" type="xs:boolean" minOccurs="0" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="StirOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="StirOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="StirOperationParametersType">
+    <xs:sequence>
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="EndValue" type="RotationSpeedParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TakeSampleOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="TakeSampleOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="TakeSampleOperationParametersType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="ManualParameterSet" type="TakeSampleManualParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="AutomaticParameterSet" type="TakeSampleAutomaticParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="StartSequenceParameterSet" type="TakeSampleStartSequenceParameterSetType" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+      <xs:element name="SampleDescription" type="xs:string" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="SampleMode" type="xs:string" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="SamplePreparation" type="xs:string" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TakeSampleAutomaticParameterSetType">
+    <xs:sequence>
+      <xs:element name="DilutionFactor" type="xs:integer" minOccurs="1" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="Sample" type="SampleType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TakeSampleStartSequenceParameterSetType">
+    <xs:sequence>
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="Samples" type="SamplesType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TakeSampleManualParameterSetType">
+    <xs:sequence>
+      <xs:element name="Sample" type="SampleType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="WaitOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="WaitOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="WaitOperationParametersType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="DurationParameterSet" type="WaitDurationParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="UntilConditionParameterSet" type="WaitUntilConditionParameterSetType" minOccurs="1" maxOccurs="1" />
+        <xs:element name="ManualCompletionParameterSet" type="WaitManualCompletionParameterSetType" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+      <xs:element name="EndConditionDescription" type="EndConditionDescriptionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="WaitDurationParameterSetType">
+    <xs:sequence>
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="WaitUntilConditionParameterSetType">
+    <xs:sequence>
+      <xs:element name="EndCondition" type="BooleanConditionType" minOccurs="1" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="WaitManualCompletionParameterSetType">
+    <xs:sequence>
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="PauseOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="PauseOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="PauseOperationParametersType">
+    <xs:sequence>
+      <!-- The time between when the experiment was paused and when it was resumed or the experiment was ended. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="EndExperimentOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="EndExperimentOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="EndExperimentOperationParametersType">
+    <xs:sequence>
+      <xs:element name="EndConditions" type="EndConditionsType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="EndConditionsType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="UserDefinedTjSet" type="TemperatureParameterType" />
+        <xs:element name="EndExperimentThermostatState" type="EndExperimentThermostatStateEnumeration" />
+      </xs:choice>
+      <xs:choice>
+        <xs:element name="UserDefinedRSet" type="RotationSpeedParameterType" />
+        <xs:element name="EndExperimentStirrerState" type="EndExperimentStirrerStateEnumeration" />
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="SetTimeMarkerOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="SetTimeMarkerOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="SetTimeMarkerOperationParametersType">
+    <xs:attribute name="TimeMarkerName" type="xs:string" use="required" />
+  </xs:complexType>
+  <xs:complexType name="ChangeSafetyLimitsOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="ChangeSafetyLimitsOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ChangeSafetyLimitsOperationParametersType">
+    <xs:sequence>
+      <xs:element name="TrSafetyLimitMin" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="TrSafetyLimitMax" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="TjSafetyLimitMin" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="TjSafetyLimitMax" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="TjSafe" type="TemperatureParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="MaxDiffTjMinTr" type="TemperatureDifferenceParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="RMax" type="RotationSpeedParameterType" minOccurs="0" maxOccurs="1" />
+      <xs:element name="RSafe" type="RotationSpeedParameterType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="ChangeThermostatSafetyLimits" type="xs:boolean" use="required" />
+    <xs:attribute name="ChangeStirrerSafetyLimits" type="xs:boolean" use="required" />
+    <xs:attribute name="RSafeHold" type="xs:boolean" use="optional" />
+  </xs:complexType>
+  <xs:complexType name="RecordVirtualVolumeOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="RecordVirtualVolumeParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+	<xs:complexType name="RecordVirtualVolumeParameterType">
+		<xs:sequence>
+      <xs:element name="ObservedVirtualVolume" type="VolumeParameterType" minOccurs="1" maxOccurs="1"/>
+		</xs:sequence>
+	</xs:complexType>
+  <xs:complexType name="QuickCalDeterminationOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="QuickCalDeterminationOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="QuickCalDeterminationOperationParametersType">
+    <xs:sequence>
+      <xs:element name="WaitingTime" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="CalibrationPowerLevel" type="CalibrationPowerLevelTypeEnumeration" use="required" />
+  </xs:complexType>
+  <xs:complexType name="HfCalDeterminationOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="HfCalDeterminationOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="HfCalDeterminationOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="QuickCalDeterminationOperationParametersType">
+        <xs:sequence>
+          <xs:element name="DeltaTr" type="TemperatureDifferenceParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="UAndCprDeterminationMethod" type="UAndCprDeterminationMethodEnumeration" use="required" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="RTCalDeterminationOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="RTCalDeterminationOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="RTCalDeterminationOperationParametersType">
+    <xs:sequence>
+      <xs:element name="WaitingTime" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="DeltaTr" type="TemperatureDifferenceParameterType" minOccurs="1" maxOccurs="1" />
+      <!-- The actual duration of the operation as observed by the system. -->
+      <xs:element name="Duration" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ResetIntegralQrRtcOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="EmptyParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="SetTrControlParameterOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="SetTrControlParameterOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="SetTrControlParameterOperationParametersType">
+    <xs:attribute name="PAmplification" type="xs:double" use="required"/>
+    <xs:attribute name="ResetTimeInSec" type="xs:double" use="required"/>
+  </xs:complexType>
+  <xs:complexType name="iCOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="iCOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="iCOperationParametersType">
+    <xs:attribute name="ICLinkedExperimentId" type="UuidType" use="required"/>
+  </xs:complexType>
+  <xs:complexType name="iCChangeSampleIntervalOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="iCChangeSampleIntervalOperationParametersType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="iCChangeSampleIntervalOperationParametersType">
+    <xs:complexContent>
+      <xs:extension base="iCOperationParametersType">
+        <xs:sequence>
+          <xs:element name="SamplePeriod" type="DurationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="ControlFCEOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="ControlFCEOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ControlFCEOperationParameterType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="SwitchOnUndefinedTimeParameterSet"  type="ControlFCEEndValueParameterSetType"               minOccurs="1" maxOccurs="1" />
+        <xs:element name="SwitchOnDefinedTimeParameterSet"    type="ControlFCEHasDurationParameterSetType"            minOccurs="1" maxOccurs="1" />
+        <xs:element name="SwitchOffParameterSet"              type="EmptyParametersType"                              minOccurs="1" maxOccurs="1" />
+        <xs:element name="RampByDurationParameterSet"         type="ControlFCEHasDurationParameterSetType"            minOccurs="1" maxOccurs="1" />
+        <xs:element name="ControlledByExpressionParameterSet" type="ControlFCEControlledByExpressionParameterSetType" minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ControlFCEEndValueParameterSetType">
+    <xs:sequence>
+      <xs:element name="EndValue" type="AnyUnitParameterType" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ControlFCEHasDurationParameterSetType">
+      <xs:sequence>
+        <xs:element name="EndValue"     type="AnyUnitParameterType"  minOccurs="1" maxOccurs="1"/>
+        <xs:element name="Duration"     type="DurationParameterType" minOccurs="1" maxOccurs="1"/>
+        <xs:element name="EndCondition" type="BooleanConditionType"  minOccurs="0" maxOccurs="1"/>
+      </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ControlFCEControlledByExpressionParameterSetType">
+    <xs:sequence>
+      <xs:element name="SetPointExpression" type="xs:string"            minOccurs="1" maxOccurs="1" />
+      <xs:element name="AllowedRangeMin"    type="AnyUnitParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="AllowedRangeMax"    type="AnyUnitParameterType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="EndCondition"       type="BooleanConditionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <!--Control Balance Operation-->
+
+  <xs:complexType name="ControlBalanceOperationType">
+    <xs:complexContent>
+      <xs:extension base="OperationType">
+        <xs:sequence>
+          <xs:element name="ActualValues" type="ControlBalanceOperationParameterType" minOccurs="1" maxOccurs="1" />
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ControlBalanceOperationParameterType">
+    <xs:sequence>
+      <xs:choice>
+        <xs:element name="SwitchOnParameterSet"  type="ControlBalanceSwitchOnParameterSet" minOccurs="1" maxOccurs="1" />
+        <xs:element name="SwitchOffParameterSet" type="EmptyParametersType"                minOccurs="1" maxOccurs="1" />
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ControlBalanceSwitchOnParameterSet">
+    <xs:sequence>
+      <xs:element name="Chemical" type="ChemicalTypeReference"     minOccurs="1" maxOccurs="1"/>
+      <xs:element name="TryToWaitForStableValue" type="xs:boolean" minOccurs="1" maxOccurs="1"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!--Control Balance Operation End -->
+
+
+  <xs:complexType name="EmptyParametersType">
+  </xs:complexType>
+
+  <xs:complexType name="SamplesType">
+    <xs:sequence>
+      <xs:element name="Sample" type="SampleType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="SampleType">
+    <xs:sequence>
+      <xs:element name="Amount" type="AmountParameterType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="Id" type="xs:string" use="required" />
+    <xs:attribute name="TimeUTC" type="xs:dateTime" use="optional" />
+  </xs:complexType>
+
+  <xs:complexType name="TrendsType">
+    <xs:sequence>
+      <xs:element name="Trend" type="TrendType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="TrendType">
+    <xs:sequence>
+      <xs:element name="V" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:double">
+              <xs:attribute name="T" type="TrendTimeType" use="optional" />
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="Name" type="xs:string" use="optional" />
+    <xs:attribute name="Unit" type="xs:string" use="optional" />
+    <xs:attribute name="StartTimeUTC" type="xs:dateTime" use="optional" />
+  </xs:complexType>
+
+  <xs:complexType name="ICLinkedExperimentsType">
+    <xs:sequence>
+      <xs:element name="ICLinkedExperiment" type="ICLinkedExperimentType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ICLinkedExperimentType">
+    <xs:attribute name="Name" type="xs:string" use="required" />
+    <xs:attribute name="Application" type="ApplicationType" use="required" />
+    <xs:attribute name="ExperimentId" type="UuidType" use="required" />
+    <xs:attribute name="DNSName" type="xs:string" use="optional" />
+    <xs:attribute name="ApplicationVersion" type="xs:string" use="optional" />
+  </xs:complexType>
+  <xs:complexType name="EquipmentCollectionType">
+    <xs:sequence>
+      <xs:element name="Equipment" type="EquipmentType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="EquipmentType">
+    <xs:complexContent>
+      <xs:extension base="BaseType">
+        <xs:attribute name="Name" type="xs:string" use="required" />
+        <xs:attribute name="SerialNumber" type="xs:string" use="optional" />
+        <xs:attribute name="Description" type="xs:string" use="optional" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:simpleType name="CompletionStatusType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Succeeded" />
+      <xs:enumeration value="Aborted" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ApplicationType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="iControl" />
+      <xs:enumeration value="iCIR" />
+      <xs:enumeration value="iCFBRM" />
+      <xs:enumeration value="iCRAMAN" />
+      <xs:enumeration value="iCPVM" />
+      <xs:enumeration value="iCVision" />
+      <xs:enumeration value="Instrument" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="BooleanConditionType">
+    <xs:sequence>
+      <xs:element name="Condition1" type="ComparisonConditionType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="Condition2" type="ComparisonConditionType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="ConditionsBooleanOperator" default="And" type="BooleanOperatorEnumeration" use="optional" />
+  </xs:complexType>
+  <xs:complexType name="ComparisonConditionType">
+    <xs:attribute name="TrendExpression" type="xs:string" use="required" />
+    <xs:attribute name="ComparisonOperator" type="ComparisonOperatorEnumeration" use="required" />
+    <xs:attribute name="ValueExpression" type="xs:string" use="required" />
+  </xs:complexType>
+  <xs:simpleType name="ComparisonOperatorEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="&gt;" />
+      <xs:enumeration value="&gt;=" />
+      <xs:enumeration value="&lt;" />
+      <xs:enumeration value="&lt;=" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="BooleanOperatorEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="And" />
+      <xs:enumeration value="Or" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TemperatureControlModeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Tr" />
+      <xs:enumeration value="Tj" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="ChemicalTypeReference">
+    <xs:attribute name="TrackingId" type="UuidType" use="required" />
+  </xs:complexType>
+  <xs:complexType name="ChemicalsType">
+    <xs:sequence>
+      <xs:element name="Chemical" type="ChemicalType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="ChemicalType">
+    <xs:complexContent>
+      <xs:extension base="BaseType">
+        <xs:sequence>
+          <xs:choice>
+            <xs:element name="VolumeAmount" type="VolumeParameterWithOptionalMassType" minOccurs="1" maxOccurs="1" />
+            <xs:element name="MassAmount" type="MassParameterWithOptionalVolumeType" minOccurs="1" maxOccurs="1" />
+          </xs:choice>
+          <xs:element name="MolWeight" type="MolWeightParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Concentration" type="ConcentrationParameterType" minOccurs="0" maxOccurs="1" />
+          <xs:element name="Formula" type="xs:string" minOccurs="0" maxOccurs="1" />
+          <xs:element name="CASRN" type="xs:string" minOccurs="0" maxOccurs="1" />
+          <xs:element name="CustomMetadata" type="xs:anyType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="Name" type="xs:string" use="required" />
+        <xs:attribute name="ShortName" type="xs:string" use="optional" />
+        <xs:attribute name="Role" type="ChemicalRoleEnumeration" use="optional" />
+        <xs:attribute name="StepNumber" type="xs:string" use="optional" />
+        <xs:attribute name="LotNumber" type="xs:string" use="optional" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!-- Substances -->
+
+  <xs:complexType name="SubstancesType">
+    <xs:sequence>
+      <xs:element name="Substance" type="SubstanceType" minOccurs="0" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="SubstanceType">
+    <xs:complexContent>
+      <xs:extension base="BaseType">
+        <xs:sequence>
+          <xs:element name="Amount" type="AmountParameterType" minOccurs="0" maxOccurs="1" />
+        </xs:sequence>
+        <xs:attribute name="Name"    type="SubstanceNameType" use="required" />
+        <xs:attribute name="Context" type="SubstanceContextType" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:simpleType name="SubstanceNameType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="4"/>
+      <xs:maxLength value="500"/>
+      <xs:pattern value="([sS][uU][bB][sS][tT][aA][nN][cC][eE] |[iI][dD] ).+" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="SubstanceContextType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="7"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!--~~~~~~~~~~~~~~-->
+
+  <xs:complexType abstract="true" name="ParameterType">
+    <xs:attribute name="Value" type="xs:double" />
+  </xs:complexType>
+  <xs:complexType name="AnyUnitParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DurationParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="TimeUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="AmountRateParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="AmountRateUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+<xs:complexType name="MassRateParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="MassRateUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="PHRateParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="PHRateUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="MolWeightParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="MolWeightUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="ConcentrationParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="ConcentrationUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="RotationSpeedParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="RotationSpeedUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="TemperatureParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="TemperatureUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="TemperatureRateParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="TemperatureRateUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="TemperatureDifferenceParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="TemperatureDifferenceUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="PressureParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="PressureUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="FlowRateParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="FlowRateUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="AmountParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="AmountUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="VolumeParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="VolumeUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="VolumeParameterWithOptionalMassType">
+    <xs:complexContent>
+      <xs:extension base="VolumeParameterType">
+        <xs:choice minOccurs="0" maxOccurs="1">
+          <xs:element name="MassAmount" type="MassParameterType"/>
+          <xs:element name="Density" type="DensityParameterType"/>
+        </xs:choice>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="MassParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="MassUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="MassParameterWithOptionalVolumeType">
+    <xs:complexContent>
+      <xs:extension base="MassParameterType">
+        <xs:choice minOccurs="0" maxOccurs="1">
+          <xs:element name="VolumeAmount" type="VolumeParameterType"/>
+          <xs:element name="Density" type="DensityParameterType"/>
+        </xs:choice>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="DensityParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="DensityUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:simpleType name="EndExperimentThermostatStateEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="PredefinedSafeState" />
+      <xs:enumeration value="OffState" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="EndExperimentStirrerStateEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="OffState" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="LengthParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="LengthUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="FrequencyParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="FrequencyUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="TorqueParameterType">
+    <xs:complexContent>
+      <xs:extension base="ParameterType">
+        <xs:attribute name="Unit" type="TorqueUnitEnumeration" />
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:simpleType name="ProcessTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="None" />
+      <xs:enumeration value="ParticleTuning" />
+      <xs:enumeration value="Purification" />
+      <xs:enumeration value="Reprocess" />
+      <xs:enumeration value="Rework" />
+      <xs:enumeration value="Synthesis" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StageTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="None" />
+      <xs:enumeration value="ChromatographicSeparation" />
+      <xs:enumeration value="Crystallization" />
+      <xs:enumeration value="Decomposition" />
+      <xs:enumeration value="DistillationOfProduct" />
+      <xs:enumeration value="Drying" />
+      <xs:enumeration value="DryingOfSolution" />
+      <xs:enumeration value="EquipmentConditioning" />
+      <xs:enumeration value="EquipmentPreparation" />
+      <xs:enumeration value="Extraction" />
+      <xs:enumeration value="Filtration" />
+      <xs:enumeration value="Homogenization" />
+      <xs:enumeration value="IsolationOfSolid" />
+      <xs:enumeration value="MixturePreparation" />
+      <xs:enumeration value="ParticleSizeReduction" />
+      <xs:enumeration value="Reaction" />
+      <xs:enumeration value="SolventRemoval" />
+      <xs:enumeration value="SolventSwitch" />
+      <xs:enumeration value="Transfer" />
+      <xs:enumeration value="Washing" />
+      <xs:enumeration value="WasteTreatment" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="PHDosingTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Acid" />
+      <xs:enumeration value="Base" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="CalibrationPowerLevelTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="100%" />
+      <xs:enumeration value="50%" />
+      <xs:enumeration value="25%" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="UAndCprDeterminationMethodEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="U" />
+      <xs:enumeration value="cpr" />
+      <xs:enumeration value="U-cpr" />
+      <xs:enumeration value="cpr-U" />
+      <xs:enumeration value="U-cpr-U" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ComponentRoleEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Solid" />
+      <xs:enumeration value="Waste" />
+      <xs:enumeration value="Other" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="CarrierGasTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Nitrogen" />
+      <xs:enumeration value="Air" />
+      <xs:enumeration value="Other" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="InertGasTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Nitrogen" />
+      <xs:enumeration value="Argon" />
+      <xs:enumeration value="Other" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ColumnTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Manual"/>
+      <xs:enumeration value="Prepacked"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="LengthUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="nm" />
+      <xs:enumeration value="um" />
+      <xs:enumeration value="μm" />
+      <xs:enumeration value="mm" />
+      <xs:enumeration value="cm" />
+      <xs:enumeration value="m" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="FrequencyUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Hz" />
+      <xs:enumeration value="kHz" />
+      <xs:enumeration value="MHz" />
+      <xs:enumeration value="GHz" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TorqueUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Nm" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="LayerTypeEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Organic" />
+      <xs:enumeration value="Aqueous" />
+      <xs:enumeration value="Organic with product" />
+      <xs:enumeration value="Aqueous with product" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="LayerLocationEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="With upper layer" />
+      <xs:enumeration value="With lower layer" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ChemicalRoleEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ByProduct" />
+      <xs:enumeration value="Catalyst" />
+      <xs:enumeration value="Intermediate" />
+      <xs:enumeration value="LimitingReagent" />
+      <xs:enumeration value="Other" />
+      <xs:enumeration value="Product" />
+      <xs:enumeration value="QuenchMaterial" />
+      <xs:enumeration value="Reagent" />
+      <xs:enumeration value="Solvent" />
+    </xs:restriction>
+  </xs:simpleType>
+	<xs:simpleType name="WashTypeEnumeration">
+		<xs:restriction base="xs:string">
+			<xs:enumeration value="Displacement"/>
+			<xs:enumeration value="Slurry"/>
+			<xs:enumeration value="Soak"/>
+			<xs:enumeration value="Other"/>
+		</xs:restriction>
+	</xs:simpleType>
+  <xs:simpleType name="TimeUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ms" />
+      <xs:enumeration value="sec" />
+      <xs:enumeration value="secs" />
+      <xs:enumeration value="s" />
+      <xs:enumeration value="min" />
+      <xs:enumeration value="mins" />
+      <xs:enumeration value="hour" />
+      <xs:enumeration value="hours" />
+      <xs:enumeration value="h" />
+      <xs:enumeration value="day" />
+      <xs:enumeration value="days" />
+      <xs:enumeration value="d" />
+      <xs:enumeration value="week" />
+      <xs:enumeration value="weeks" />
+      <xs:enumeration value="wk" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="AmountRateUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="cm3/s" />
+      <xs:enumeration value="m3/s" />
+      <xs:enumeration value="ml/s" />
+      <xs:enumeration value="ml/sec" />
+      <xs:enumeration value="ml/min" />
+      <xs:enumeration value="mL/min" />
+      <xs:enumeration value="ml/hour" />
+      <xs:enumeration value="ml/h" />
+      <xs:enumeration value="L/s" />
+      <xs:enumeration value="l/s" />
+      <xs:enumeration value="L/min" />
+      <xs:enumeration value="l/min" />
+      <xs:enumeration value="L/h" />
+      <xs:enumeration value="l/h" />
+      <xs:enumeration value="L/d" />
+      <xs:enumeration value="l/d" />
+      <xs:enumeration value="m3/h" />
+      <xs:enumeration value="g/s" />
+      <xs:enumeration value="g/sec" />
+      <xs:enumeration value="g/min" />
+      <xs:enumeration value="g/d" />
+      <xs:enumeration value="kg/s" />
+      <xs:enumeration value="kg/h" />
+      <xs:enumeration value="kg/d" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="MassRateUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="g/s" />
+      <xs:enumeration value="g/sec" />
+      <xs:enumeration value="g/min" />
+      <xs:enumeration value="g/d" />
+      <xs:enumeration value="kg/s" />
+      <xs:enumeration value="kg/h" />
+      <xs:enumeration value="kg/d" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="PHRateUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="pH/s" />
+      <xs:enumeration value="pH/sec" />
+      <xs:enumeration value="pH/min" />
+      <xs:enumeration value="pH/hour" />
+      <xs:enumeration value="pH/h" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="MolWeightUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="g/mol" />
+      <xs:enumeration value="kg/mol" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ConcentrationUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <!-- mass / mass-->
+      <xs:enumeration value="%" />
+      <xs:enumeration value="mass%" />
+      <xs:enumeration value="g/g" />
+      <xs:enumeration value="mg/g" />
+      <xs:enumeration value="g/kg" />
+      <xs:enumeration value="kg/kg" />
+      <!-- volume / volume-->
+      <xs:enumeration value="vol%" />
+      <!-- mass / volume -->
+      <xs:enumeration value="g/mL" />
+      <xs:enumeration value="g/ml" />
+      <xs:enumeration value="mg/mL" />
+      <xs:enumeration value="mg/ml" />
+      <xs:enumeration value="ug/ml" />
+      <xs:enumeration value="ug/mL" />
+      <xs:enumeration value="μg/ml" />
+      <xs:enumeration value="μg/mL" />
+      <xs:enumeration value="g/L" />
+      <xs:enumeration value="g/l" />
+      <xs:enumeration value="g/dL" />
+      <xs:enumeration value="g/dl" />
+      <!-- moles / volume -->
+      <xs:enumeration value="mol/L" />
+      <xs:enumeration value="mol/l" />
+      <xs:enumeration value="mmol/L" />
+      <xs:enumeration value="mmol/l" />
+      <xs:enumeration value="umol/L" />
+      <xs:enumeration value="umol/l" />
+      <xs:enumeration value="μmol/L" />
+      <xs:enumeration value="μmol/l" />
+      <!-- moles / mass -->
+      <xs:enumeration value="mol/g" />
+      <xs:enumeration value="mmol/g" />
+      <xs:enumeration value="μmol/g" />
+      <xs:enumeration value="umol/g" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="RotationSpeedUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="rpm" />
+      <xs:enumeration value="rad/s" />
+      <xs:enumeration value="Hz" />
+      <xs:enumeration value="1/h" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TemperatureUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="C" />
+      <xs:enumeration value="°C" />
+      <xs:enumeration value="F" />
+      <xs:enumeration value="°F" />
+      <xs:enumeration value="K" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TemperatureDifferenceUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="°C" />
+      <xs:enumeration value="°F" />
+      <xs:enumeration value="K" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TemperatureRateUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="K/s" />
+      <xs:enumeration value="K/sec" />
+      <xs:enumeration value="K/min" />
+      <xs:enumeration value="K/h" />
+      <xs:enumeration value="K/hour" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="PressureUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="bar" />
+      <xs:enumeration value="mbar" />
+      <xs:enumeration value="Pa" />
+      <xs:enumeration value="kPa" />
+      <xs:enumeration value="MPa" />
+      <xs:enumeration value="mmHg" />
+      <xs:enumeration value="torr" />
+      <xs:enumeration value="atm" />
+      <xs:enumeration value="psig" />
+      <xs:enumeration value="psi" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="FlowRateUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="l/s" />
+      <xs:enumeration value="L/s" />
+      <xs:enumeration value="l/h" />
+      <xs:enumeration value="L/h" />
+      <xs:enumeration value="l/min" />
+      <xs:enumeration value="L/min" />
+      <xs:enumeration value="mL/min" />
+      <xs:enumeration value="ml/min" />
+      <xs:enumeration value="m^3/h" />
+      <xs:enumeration value="cm3/s" />
+      <xs:enumeration value="m3/s" />
+      <xs:enumeration value="m3/h" />
+      <xs:enumeration value="l/d" />
+      <xs:enumeration value="L/d" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="DensityUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="mg/mL" />
+      <xs:enumeration value="mg/ml" />
+      <xs:enumeration value="g/cm3" />
+      <xs:enumeration value="kg/m3" />
+      <xs:enumeration value="g/ml" />
+      <xs:enumeration value="g/mL" />
+      <xs:enumeration value="ug/ml" />
+      <xs:enumeration value="ug/mL" />
+      <xs:enumeration value="μg/ml" />
+      <xs:enumeration value="μg/mL" />
+      <xs:enumeration value="ng/ml" />
+      <xs:enumeration value="ng/mL" />
+      <xs:enumeration value="mg/dl" />
+      <xs:enumeration value="mg/dL" />
+      <xs:enumeration value="g/dl" />
+      <xs:enumeration value="g/dL" />
+      <xs:enumeration value="g/l" />
+      <xs:enumeration value="g/L" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="AmountUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ul" />
+      <xs:enumeration value="μl" />
+      <xs:enumeration value="ml" />
+      <xs:enumeration value="l" />
+      <xs:enumeration value="uL" />
+      <xs:enumeration value="μL" />
+      <xs:enumeration value="mL" />
+      <xs:enumeration value="L" />
+      <xs:enumeration value="mg" />
+      <xs:enumeration value="μg" />
+      <xs:enumeration value="ug" />
+      <xs:enumeration value="g" />
+      <xs:enumeration value="kg" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="VolumeUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="nL" />
+      <xs:enumeration value="nl" />
+      <xs:enumeration value="uL" />
+      <xs:enumeration value="ul" />
+      <xs:enumeration value="μL" />
+      <xs:enumeration value="μl" />
+      <xs:enumeration value="ml" />
+      <xs:enumeration value="mL" />
+      <xs:enumeration value="l" />
+      <xs:enumeration value="L" />
+      <xs:enumeration value="kl" />
+      <xs:enumeration value="kL" />
+      <xs:enumeration value="cm3" />
+      <xs:enumeration value="m3" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="MassUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ng" />
+      <xs:enumeration value="μg" />
+      <xs:enumeration value="ug" />
+      <xs:enumeration value="mg" />
+      <xs:enumeration value="g" />
+      <xs:enumeration value="kg" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="MolUnitEnumeration">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="mol" />
+      <xs:enumeration value="moles" />
+      <xs:enumeration value="mmol" />
+      <xs:enumeration value="mmoles" />
+      <xs:enumeration value="millimoles" />
+      <xs:enumeration value="μmol" />
+      <xs:enumeration value="μmoles" />
+      <xs:enumeration value="micromoles" />
+      <xs:enumeration value="umol" />
+      <xs:enumeration value="umoles" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StageSubtypeType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="TrendTimeType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="-?[0-9]{2,3}[:][0-5][0-9][:][0-5][0-9]"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="UuidType">
+    <xs:restriction base="xs:string">
+      <xs:length value="36" fixed="true" />
+      <xs:pattern value="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[8-9a-bA-B][0-9a-fA-F]{3}-[0-9a-fA-F]{12}" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="DescriptionType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="150"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="EndConditionDescriptionType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="150"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="LotNumberType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="64"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StringMax50Type">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="50"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StringMax150Type">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="150"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StringMax500Type">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="500"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="StringMax2000Type">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="2000"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Decimal0To100Type">
+    <xs:restriction base="xs:double">
+      <xs:minInclusive value="0"/>
+      <xs:maxInclusive value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

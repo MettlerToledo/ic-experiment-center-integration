@@ -27,6 +27,8 @@ public class ExperimentSchemaTests
         {
             TrackingId = Guid.NewGuid(),
             Name = "Experiment 2024-11-13 14-38",
+            InProgressTime = referenceTime,
+            ConcludedTime = referenceTime.AddHours(2),
             Process =
             {
                 TrackingId = Guid.NewGuid(),
@@ -187,7 +189,7 @@ public class ExperimentSchemaTests
         var json =
             """
             {
-              "schemaVersion":"","uniqueElnId":"","name":"","suffix":"","user":"","project":"","timeZone":"","experimentStatus":"Planning","validityStatus":"Valid",
+              "schemaVersion":"","uniqueElnId":"","name":"","suffix":"","user":"","project":"","timeZone":"","inProgressTime":"2025-02-25T15:25:02.0433731Z","concludedTime":null,"experimentStatus":"Planning","validityStatus":"Valid",
               "process":{
                 "processType":"None","stages":[{
                   "startTimeUtc":null,"completionTimeUtc":null,"stageType":"Unknown","equipmentCollection":[{

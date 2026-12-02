@@ -75,6 +75,35 @@ public class ExportFileWriterTests
         _fileSystem.Directory.EnumerateFileSystemEntries(ExperimentDirectory).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task Write_ContentWriter_WritesContentToDirectory()
+    {
+        var path = await _writer.Write(
+            ExperimentDirectory,
+            "My Experiment.xml",
+            (file, token) => file.WriteAsync(Encoding.UTF8.GetBytes("<Experiment />"), token).AsTask(),
+            TestContext.Current.CancellationToken);
+
+        path.ShouldBe(Path.Combine(ExperimentDirectory, "My Experiment.xml"));
+        _fileSystem.File.ReadAllText(path).ShouldBe("<Experiment />");
+    }
+
+    [Fact]
+    public async Task Write_ContentWriterFails_DoesNotLeavePartialFile()
+    {
+        await Should.ThrowAsync<InvalidOperationException>(() => _writer.Write(
+            ExperimentDirectory,
+            "My Experiment.xml",
+            async (file, token) =>
+            {
+                await file.WriteAsync(new byte[] { 1 }, token);
+                throw new InvalidOperationException("Conversion failed.");
+            },
+            TestContext.Current.CancellationToken));
+
+        _fileSystem.Directory.EnumerateFileSystemEntries(ExperimentDirectory).ShouldBeEmpty();
+    }
+
     private async Task<string> Write(string fileName, byte[] content)
     {
         using var stream = new MemoryStream(content);

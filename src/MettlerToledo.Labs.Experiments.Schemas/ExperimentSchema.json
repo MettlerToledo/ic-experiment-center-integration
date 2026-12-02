@@ -41,6 +41,14 @@
     "timeZone": {
       "type": "string"
     },
+    "inProgressTime": {
+      "type": [ "string", "null" ],
+      "format": "date-time"
+    },
+    "concludedTime": {
+      "type": [ "string", "null" ],
+      "format": "date-time"
+    },
     "experimentStatus": {
       "type": "string",
       "enum": [ "Planning", "InProgress", "Concluded" ]

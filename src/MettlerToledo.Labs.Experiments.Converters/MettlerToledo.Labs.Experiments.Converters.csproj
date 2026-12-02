@@ -16,4 +16,10 @@
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Legacy\ExperimentExportSchema.xsd">
+      <LogicalName>ExperimentExportSchema.xsd</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

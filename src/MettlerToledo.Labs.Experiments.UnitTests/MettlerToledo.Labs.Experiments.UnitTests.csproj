@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MettlerToledo.Labs.Experiments.Clients\MettlerToledo.Labs.Experiments.Clients.csproj" />
+    <ProjectReference Include="..\MettlerToledo.Labs.Experiments.Converters\MettlerToledo.Labs.Experiments.Converters.csproj" />
     <ProjectReference Include="..\MettlerToledo.Labs.Experiments.iCDataCenterConverter\MettlerToledo.Labs.Experiments.iCDataCenterConverter.csproj" />
     <ProjectReference Include="..\MettlerToledo.Labs.Experiments.Schemas\MettlerToledo.Labs.Experiments.Schemas.csproj" />
   </ItemGroup>

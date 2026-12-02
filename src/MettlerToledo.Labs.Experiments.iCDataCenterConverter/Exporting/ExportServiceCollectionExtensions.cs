@@ -2,6 +2,7 @@
 
 using System.IO.Abstractions;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.PublicApi;
+using MettlerToledo.Labs.Experiments.Converters.Xml;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
@@ -32,6 +33,7 @@ public static class ExportServiceCollectionExtensions
         services.AddSingleton<IExportFileWriter, ExportFileWriter>();
         services.AddSingleton<IExportDirectoryCreator>(serviceProvider =>
             new ExportDirectoryCreator(serviceProvider.GetRequiredService<IFileSystem>(), outputDirectory));
+        services.AddSingleton<IExperimentXmlConverter, ExperimentXmlConverter>();
         services.AddSingleton<IExperimentExporter, ExperimentExporter>();
         services.AddSingleton<IConcludedExperimentExporter, ConcludedExperimentExporter>();
 

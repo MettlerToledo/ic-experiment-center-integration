@@ -20,7 +20,15 @@ public sealed class ExportFileWriter : IExportFileWriter
     }
 
     /// <inheritdoc />
-    public async Task<string> Write(string directory, string fileName, Stream content, CancellationToken cancellationToken = default)
+    public Task<string> Write(string directory, string fileName, Stream content, CancellationToken cancellationToken = default) =>
+        Write(directory, fileName, (file, token) => content.CopyToAsync(file, token), cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<string> Write(
+        string directory,
+        string fileName,
+        Func<Stream, CancellationToken, Task> writeContent,
+        CancellationToken cancellationToken = default)
     {
         var (fileStream, filePath) = CreateNewFile(directory, FileNameSanitizer.Sanitize(fileName));
 
@@ -28,7 +36,7 @@ public sealed class ExportFileWriter : IExportFileWriter
         {
             using (fileStream)
             {
-                await content.CopyToAsync(fileStream, cancellationToken);
+                await writeContent(fileStream, cancellationToken);
             }
         }
         catch
