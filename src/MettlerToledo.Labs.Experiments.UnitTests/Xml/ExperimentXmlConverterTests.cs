@@ -1,8 +1,7 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
-using System.Xml;
+using System.Text;
 using System.Xml.Linq;
-using System.Xml.Schema;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Equipments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Materials;
@@ -13,6 +12,7 @@ using MettlerToledo.Labs.Experiments.Clients.Experiments.Units;
 using MettlerToledo.Labs.Experiments.Converters.Xml;
 using Shouldly;
 using Xunit;
+using static MettlerToledo.Labs.Experiments.UnitTests.Xml.XmlTestHelpers;
 
 namespace MettlerToledo.Labs.Experiments.UnitTests.Xml;
 
@@ -25,8 +25,6 @@ public class ExperimentXmlConverterTests
     private static readonly DateTime StageStart = new(2026, 11, 24, 10, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime StageCompletion = new(2026, 11, 24, 12, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime ExperimentCompletion = new(2026, 11, 24, 13, 0, 0, DateTimeKind.Utc);
-
-    private static readonly XmlSchemaSet Schema = LoadSchema();
 
     private readonly ExperimentXmlConverter _converter = new();
 
@@ -309,7 +307,7 @@ public class ExperimentXmlConverterTests
 
         await _converter.Convert(experiment, trends, output, TestContext.Current.CancellationToken);
 
-        return System.Text.Encoding.UTF8.GetString(output.ToArray());
+        return Encoding.UTF8.GetString(output.ToArray());
     }
 
     private async Task<XDocument> ConvertToDocument(ExperimentJson experiment, bool withTrends = false) =>
@@ -329,34 +327,6 @@ public class ExperimentXmlConverterTests
             ]));
         stream.Position = 0;
         return stream;
-    }
-
-    private static string Attribute(XElement element, string name) =>
-        element.Attribute(name).ShouldNotBeNull().Value;
-
-    private static void ShouldBeValid(string xml)
-    {
-        var errors = new List<string>();
-        var settings = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = Schema };
-        settings.ValidationEventHandler += (_, args) => errors.Add($"{args.Severity}: {args.Message}");
-
-        using var reader = XmlReader.Create(new StringReader(xml), settings);
-        while (reader.Read())
-        {
-        }
-
-        errors.ShouldBeEmpty(xml);
-    }
-
-    private static XmlSchemaSet LoadSchema()
-    {
-        var schemas = new XmlSchemaSet();
-        using var stream = typeof(ExperimentXmlConverter).Assembly.GetManifestResourceStream("ExperimentExportSchema.xsd")
-            .ShouldNotBeNull();
-        using var reader = XmlReader.Create(stream);
-        schemas.Add(null, reader);
-        schemas.Compile();
-        return schemas;
     }
 
     private static ExperimentJson MinimalExperiment()
