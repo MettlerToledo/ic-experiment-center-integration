@@ -1,5 +1,6 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
+using System.Text;
 using System.Xml.Linq;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Equipments;
@@ -306,7 +307,7 @@ public class ExperimentXmlConverterTests
 
         await _converter.Convert(experiment, trends, output, TestContext.Current.CancellationToken);
 
-        return System.Text.Encoding.UTF8.GetString(output.ToArray());
+        return Encoding.UTF8.GetString(output.ToArray());
     }
 
     private async Task<XDocument> ConvertToDocument(ExperimentJson experiment, bool withTrends = false) =>

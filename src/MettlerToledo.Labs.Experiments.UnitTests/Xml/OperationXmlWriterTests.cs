@@ -1,5 +1,6 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
+using System.Text;
 using System.Xml.Linq;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Equipments;
@@ -33,7 +34,7 @@ public class OperationXmlWriterTests
     [Fact]
     public async Task Convert_OperationsWithoutParameterValues_AreValidAgainstSchema()
     {
-        var document = await Convert(
+        var xml = await Convert(
             Ran(new WaitOperationJson { Parameters = new WaitParametersByDuration() }),
             Ran(new TimeMarkerOperationJson { Name = "Marker" }),
             Ran(new ResetQrtcIntegralOperationJson()),
@@ -45,7 +46,8 @@ public class OperationXmlWriterTests
             Ran(new TemperatureControlOperationJson { Parameters = new TemperatureControlParametersNonLinearJson() }),
             Ran(new ReleaseOperationJson { Parameters = new ReleaseParametersCurrentJson() }));
 
-        document.Descendants("OperationSequence").Single().Elements().Count().ShouldBe(10);
+        ShouldBeValid(xml);
+        XDocument.Parse(xml).Descendants("OperationSequence").Single().Elements().Count().ShouldBe(10);
     }
 
     [Fact]
@@ -53,8 +55,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByDuration() });
 
-        var wait = (await Convert(operation)).Descendants("WaitOperation").ShouldHaveSingleItem();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var wait = XDocument.Parse(xml).Descendants("WaitOperation").ShouldHaveSingleItem();
         Attribute(wait, "TrackingId").ShouldBe(operation.TrackingId.ToString());
         Attribute(wait, "StartTimeUTC").ShouldBe("2026-11-24T10:10:00Z");
         Attribute(wait, "StartTimeRelative").ShouldBe("PT1H10M");
@@ -69,8 +73,10 @@ public class OperationXmlWriterTests
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByDuration() });
         operation.CompletionStatus = OperationJson.CompletionStatusEnum.Aborted;
 
-        var wait = (await Convert(operation)).Descendants("WaitOperation").ShouldHaveSingleItem();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var wait = XDocument.Parse(xml).Descendants("WaitOperation").ShouldHaveSingleItem();
         Attribute(wait, "CompletionStatus").ShouldBe("Aborted");
     }
 
@@ -80,17 +86,19 @@ public class OperationXmlWriterTests
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByDuration() });
         operation.CompletionTimeUtc = null;
 
-        var document = await Convert(operation);
+        var xml = await Convert(operation);
 
-        document.Descendants("WaitOperation").ShouldBeEmpty();
+        ShouldBeValid(xml);
+        XDocument.Parse(xml).Descendants("WaitOperation").ShouldBeEmpty();
     }
 
     [Fact]
     public async Task Convert_OperationTypeNotInSchema_WritesNoOperation()
     {
-        var document = await Convert(Ran(new DynamicOperationJson()));
+        var xml = await Convert(Ran(new DynamicOperationJson()));
 
-        document.Descendants("OperationSequence").Single().HasElements.ShouldBeFalse();
+        ShouldBeValid(xml);
+        XDocument.Parse(xml).Descendants("OperationSequence").Single().HasElements.ShouldBeFalse();
     }
 
     [Theory]
@@ -102,8 +110,10 @@ public class OperationXmlWriterTests
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByDuration() });
         operation.CompletionTimeUtc = OperationStart.AddSeconds(seconds);
 
-        var duration = ActualValues(await Convert(operation), "WaitOperation").Descendants("Duration").ShouldHaveSingleItem();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var duration = ActualValues(xml, "WaitOperation").Descendants("Duration").ShouldHaveSingleItem();
         Attribute(duration, "Value").ShouldBe(expectedValue);
         Attribute(duration, "Unit").ShouldBe(expectedUnit);
     }
@@ -113,10 +123,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByExpressionJson { Expression = "Tr ≥ 50 | Tj < 10" } });
 
-        var endCondition = ActualValues(await Convert(operation), "WaitOperation")
-            .Element("UntilConditionParameterSet").ShouldNotBeNull()
-            .Element("EndCondition").ShouldNotBeNull();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var endCondition = ActualValues(xml, "WaitOperation").Element("UntilConditionParameterSet").ShouldNotBeNull().Element("EndCondition").ShouldNotBeNull();
         Attribute(endCondition, "ConditionsBooleanOperator").ShouldBe("Or");
         var first = endCondition.Element("Condition1").ShouldNotBeNull();
         Attribute(first, "TrendExpression").ShouldBe("Tr");
@@ -135,8 +145,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByExpressionJson { Expression = expression } });
 
-        var actualValues = ActualValues(await Convert(operation), "WaitOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "WaitOperation");
         actualValues.Element("ManualCompletionParameterSet").ShouldNotBeNull();
         actualValues.Element("EndConditionDescription").ShouldNotBeNull().Value.ShouldBe(expression);
     }
@@ -146,8 +158,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByEndCondition { EndCondition = "Solid dissolved" } });
 
-        var actualValues = ActualValues(await Convert(operation), "WaitOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "WaitOperation");
         actualValues.Element("ManualCompletionParameterSet").ShouldNotBeNull();
         actualValues.Element("EndConditionDescription").ShouldNotBeNull().Value.ShouldBe("Solid dissolved");
     }
@@ -157,8 +171,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new WaitOperationJson { Parameters = new WaitParametersByEndCondition { EndCondition = new string('a', 151) } });
 
-        var actualValues = ActualValues(await Convert(operation), "WaitOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "WaitOperation");
         actualValues.Element("EndConditionDescription").ShouldNotBeNull().Value.ShouldBe(new string('a', 150));
     }
 
@@ -167,8 +183,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new TimeMarkerOperationJson { Name = "Seeding" });
 
-        var actualValues = ActualValues(await Convert(operation), "SetTimeMarkerOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "SetTimeMarkerOperation");
         Attribute(actualValues, "TimeMarkerName").ShouldBe("Seeding");
     }
 
@@ -177,8 +195,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new RecordVirtualVolumeOperationJson { ObservedVolume = new UnitValueJson { Value = 120.5, Unit = "mL" } });
 
-        var volume = ActualValues(await Convert(operation), "RecordVirtualVolumeOperation").Element("ObservedVirtualVolume").ShouldNotBeNull();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var volume = ActualValues(xml, "RecordVirtualVolumeOperation").Element("ObservedVirtualVolume").ShouldNotBeNull();
         Attribute(volume, "Value").ShouldBe("120.5");
         Attribute(volume, "Unit").ShouldBe("mL");
     }
@@ -194,8 +214,10 @@ public class OperationXmlWriterTests
         parameters.WaitingTime.Actual = new UnitValueJson { Value = 5, Unit = "min" };
         parameters.DeltaTr.Actual = new UnitValueJson { Value = 2, Unit = "K" };
 
-        var actualValues = ActualValues(await Convert(Ran(new HFCalorimetryDeterminationOperationJson { Parameters = parameters })), "HfCalDeterminationOperation");
+        var xml = await Convert(Ran(new HFCalorimetryDeterminationOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "HfCalDeterminationOperation");
         Attribute(actualValues, "CalibrationPowerLevel").ShouldBe("50%");
         Attribute(actualValues, "UAndCprDeterminationMethod").ShouldBe("U-cpr");
         Attribute(actualValues.Element("WaitingTime").ShouldNotBeNull(), "Value").ShouldBe("5");
@@ -207,8 +229,10 @@ public class OperationXmlWriterTests
     {
         var parameters = new HFCalorimetryDeterminationParametersQuickJson { PowerLevel = CalibrationPowerLevelJson.RecommendedPower };
 
-        var actualValues = ActualValues(await Convert(Ran(new HFCalorimetryDeterminationOperationJson { Parameters = parameters })), "QuickCalDeterminationOperation");
+        var xml = await Convert(Ran(new HFCalorimetryDeterminationOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "QuickCalDeterminationOperation");
         Attribute(actualValues, "CalibrationPowerLevel").ShouldBe("100%");
     }
 
@@ -221,9 +245,10 @@ public class OperationXmlWriterTests
         var parameters = new StirParametersJson();
         parameters.Speed.Actual = new UnitValueJson { Value = 300, Unit = unit };
 
-        var endValue = ActualValues(await Convert(Ran(new AgitateOperationJson { Parameters = parameters })), "StirOperation")
-            .Element("EndValue").ShouldNotBeNull();
+        var xml = await Convert(Ran(new AgitateOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var endValue = ActualValues(xml, "StirOperation").Element("EndValue").ShouldNotBeNull();
         Attribute(endValue, "Value").ShouldBe("300");
         Attribute(endValue, "Unit").ShouldBe(expectedUnit);
     }
@@ -233,9 +258,10 @@ public class OperationXmlWriterTests
     {
         var parameters = new ShakeParametersJson { Speed = new UnitValueParameterJson { Design = new UnitValueJson { Value = 500, Unit = "min⁻¹" } } };
 
-        var endValue = ActualValues(await Convert(Ran(new AgitateOperationJson { Parameters = parameters })), "StirOperation")
-            .Element("EndValue").ShouldNotBeNull();
+        var xml = await Convert(Ran(new AgitateOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var endValue = ActualValues(xml, "StirOperation").Element("EndValue").ShouldNotBeNull();
         Attribute(endValue, "Value").ShouldBe("500");
     }
 
@@ -245,9 +271,10 @@ public class OperationXmlWriterTests
         var parameters = new StirParametersJson();
         parameters.Speed.Actual = new UnitValueJson { Value = 5, Unit = "level" };
 
-        var endValue = ActualValues(await Convert(Ran(new AgitateOperationJson { Parameters = parameters })), "StirOperation")
-            .Element("EndValue").ShouldNotBeNull();
+        var xml = await Convert(Ran(new AgitateOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var endValue = ActualValues(xml, "StirOperation").Element("EndValue").ShouldNotBeNull();
         endValue.HasAttributes.ShouldBeFalse();
     }
 
@@ -256,8 +283,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new AgitateOperationJson { Parameters = new SwirlParametersJson() });
 
-        var endValue = ActualValues(await Convert(operation), "StirOperation").Element("EndValue").ShouldNotBeNull();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var endValue = ActualValues(xml, "StirOperation").Element("EndValue").ShouldNotBeNull();
         endValue.HasAttributes.ShouldBeFalse();
     }
 
@@ -270,9 +299,10 @@ public class OperationXmlWriterTests
         parameters.Rate.Design = new UnitValueJson { Value = 2, Unit = "°C/min" };
         parameters.EndValueMargin.Design = new UnitValueJson { Value = 1, Unit = "K" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters })), "HeatCoolOperation")
-            .Element("RampByRateParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "HeatCoolOperation").Element("RampByRateParameterSet").ShouldNotBeNull();
         Attribute(parameterSet, "TemperatureControlMode").ShouldBe("Tr");
         Attribute(parameterSet.Element("EndValue").ShouldNotBeNull(), "Value").ShouldBe("49.5");
         Attribute(parameterSet.Element("EndValueStableBand").ShouldNotBeNull(), "Value").ShouldBe("1");
@@ -289,9 +319,10 @@ public class OperationXmlWriterTests
             EndConditionExpression = "Tr > 40",
         };
 
-        var parameterSet = ActualValues(await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters })), "HeatCoolOperation")
-            .Element("SetPointControlledByExpressionParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "HeatCoolOperation").Element("SetPointControlledByExpressionParameterSet").ShouldNotBeNull();
         Attribute(parameterSet, "TemperatureControlMode").ShouldBe("Tj");
         parameterSet.Element("SetPointExpression").ShouldNotBeNull().Value.ShouldBe("Tr + 5");
         Attribute(parameterSet.Element("EndCondition").ShouldNotBeNull().Element("Condition1").ShouldNotBeNull(), "ComparisonOperator").ShouldBe(">");
@@ -304,9 +335,10 @@ public class OperationXmlWriterTests
         parameters.MinimumTemperature.Design = new UnitValueJson { Value = 10, Unit = "°C" };
         parameters.MaximumTemperature.Design = new UnitValueJson { Value = 90, Unit = "°C" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters })), "HeatCoolOperation")
-            .Element("SetPointControlledByExpressionParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "HeatCoolOperation").Element("SetPointControlledByExpressionParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("AllowedTemperatureMin").ShouldNotBeNull(), "Value").ShouldBe("10");
         Attribute(parameterSet.Element("AllowedTemperatureMax").ShouldNotBeNull(), "Value").ShouldBe("90");
     }
@@ -316,9 +348,10 @@ public class OperationXmlWriterTests
     {
         var parameters = new TemperatureControlParametersByExpressionJson { TemperatureExpression = "Tr + 5", EndConditionExpression = "Tr = 40" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters })), "HeatCoolOperation")
-            .Element("SetPointControlledByExpressionParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "HeatCoolOperation").Element("SetPointControlledByExpressionParameterSet").ShouldNotBeNull();
         parameterSet.Element("EndCondition").ShouldBeNull();
         parameterSet.Element("EndConditionDescription").ShouldNotBeNull().Value.ShouldBe("Tr = 40");
     }
@@ -328,8 +361,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new TemperatureControlOperationJson { Parameters = new TemperatureControlParametersOffJson() });
 
-        var actualValues = ActualValues(await Convert(operation), "HeatCoolOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "HeatCoolOperation");
         actualValues.Element("OffParameterSet").ShouldNotBeNull();
     }
 
@@ -340,9 +375,10 @@ public class OperationXmlWriterTests
         parameters.EndJacketTemperature.Design = new UnitValueJson { Value = 80, Unit = "°C" };
         parameters.TjTrDelta.Design = new UnitValueJson { Value = 10, Unit = "K" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters })), "DistillOperation")
-            .Element("RampByDeltaTParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new TemperatureControlOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "DistillOperation").Element("RampByDeltaTParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("EndValue").ShouldNotBeNull(), "Value").ShouldBe("80");
         Attribute(parameterSet.Element("Tj-Tr").ShouldNotBeNull(), "Value").ShouldBe("10");
     }
@@ -354,9 +390,10 @@ public class OperationXmlWriterTests
         parameters.Temperature.Design = new UnitValueJson { Value = 20, Unit = "°C" };
         parameters.StirringSpeed.Design = new UnitValueJson { Value = 100, Unit = "min⁻¹" };
 
-        var endConditions = ActualValues(await Convert(Ran(new ReleaseOperationJson { Parameters = parameters })), "EndExperimentOperation")
-            .Element("EndConditions").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ReleaseOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var endConditions = ActualValues(xml, "EndExperimentOperation").Element("EndConditions").ShouldNotBeNull();
         Attribute(endConditions.Element("UserDefinedTjSet").ShouldNotBeNull(), "Value").ShouldBe("20");
         Attribute(endConditions.Element("UserDefinedRSet").ShouldNotBeNull(), "Unit").ShouldBe("rpm");
     }
@@ -366,8 +403,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new ReleaseOperationJson { Parameters = new ReleaseParametersDefinedJson() });
 
-        var endConditions = ActualValues(await Convert(operation), "EndExperimentOperation").Element("EndConditions").ShouldNotBeNull();
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var endConditions = ActualValues(xml, "EndExperimentOperation").Element("EndConditions").ShouldNotBeNull();
         endConditions.Element("EndExperimentThermostatState").ShouldNotBeNull().Value.ShouldBe("OffState");
         endConditions.Element("EndExperimentStirrerState").ShouldNotBeNull().Value.ShouldBe("OffState");
     }
@@ -377,8 +416,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new ReleaseOperationJson { Parameters = new ReleaseParametersCurrentJson() });
 
-        var actualValues = ActualValues(await Convert(operation), "EndExperimentOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "EndExperimentOperation");
         actualValues.HasElements.ShouldBeFalse();
     }
 
@@ -387,8 +428,10 @@ public class OperationXmlWriterTests
     {
         var observation = Ran(new ObservationOperationJson { Notes = "Color changed", ObservationTime = OperationStart });
 
-        var document = await Convert(observation);
+        var xml = await Convert(observation);
 
+        ShouldBeValid(xml);
+        var document = XDocument.Parse(xml);
         var note = document.Descendants("Phase").Single().Element("Notes").ShouldNotBeNull().Element("Note").ShouldNotBeNull();
         Attribute(note, "OccurrenceTimeUTC").ShouldBe("2026-11-24T10:10:00Z");
         Attribute(note, "Note").ShouldBe("Color changed");
@@ -398,9 +441,10 @@ public class OperationXmlWriterTests
     [Fact]
     public async Task Convert_ObservationWithoutTime_WritesNoNote()
     {
-        var document = await Convert(new ObservationOperationJson { Notes = "Color changed" });
+        var xml = await Convert(new ObservationOperationJson { Notes = "Color changed" });
 
-        document.Descendants("Notes").ShouldBeEmpty();
+        ShouldBeValid(xml);
+        XDocument.Parse(xml).Descendants("Notes").ShouldBeEmpty();
     }
 
     [Fact]
@@ -410,8 +454,10 @@ public class OperationXmlWriterTests
         parameters.Rate.Design = new UnitValueJson { Value = 2, Unit = "mL/min" };
         var charge = Ran(new ChargeOperationJson { Material = Material, Parameters = parameters, Equipment = Instrument, Peripherals = { Peripheral } });
 
-        var actualValues = ActualValues(await Convert(charge), "DoseAtRateOperation");
+        var xml = await Convert(charge);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "DoseAtRateOperation");
         actualValues.Element("RequiresUserInteraction").ShouldNotBeNull().Value.ShouldBe("false");
         Attribute(actualValues.Element("Chemical").ShouldNotBeNull(), "TrackingId").ShouldBe(MaterialTrackingId.ToString());
         var parameterSet = actualValues.Element("AutomaticParameterSet").ShouldNotBeNull();
@@ -426,8 +472,10 @@ public class OperationXmlWriterTests
         var parameters = new ChargeByDurationParametersJson();
         parameters.Duration.Design = new UnitValueJson { Value = 30, Unit = "min" };
 
-        var actualValues = ActualValues(await Convert(Ran(new ChargeOperationJson { Material = Material, Parameters = parameters })), "DoseAtRateOperation");
+        var xml = await Convert(Ran(new ChargeOperationJson { Material = Material, Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "DoseAtRateOperation");
         actualValues.Element("ManualParameterSet").ShouldNotBeNull().Element("Rate").ShouldBeNull();
     }
 
@@ -443,8 +491,10 @@ public class OperationXmlWriterTests
         parameters.Rate.Actual = new UnitValueJson { Value = value, Unit = unit };
         var charge = Ran(new ChargeOperationJson { Material = Material, Parameters = parameters, Peripherals = { Peripheral } });
 
-        var rate = ActualValues(await Convert(charge), "DoseAtRateOperation").Descendants("Rate").ShouldHaveSingleItem();
+        var xml = await Convert(charge);
 
+        ShouldBeValid(xml);
+        var rate = ActualValues(xml, "DoseAtRateOperation").Descendants("Rate").ShouldHaveSingleItem();
         Attribute(rate, "Value").ShouldBe(expectedValue);
         Attribute(rate, "Unit").ShouldBe(expectedUnit);
     }
@@ -454,8 +504,10 @@ public class OperationXmlWriterTests
     {
         var charge = Ran(new ChargeOperationJson { Material = Material, Parameters = new ChargeByDurationParametersJson() });
 
-        var actualValues = ActualValues(await Convert(charge), "AddAtOnceOperation");
+        var xml = await Convert(charge);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "AddAtOnceOperation");
         actualValues.Element("RequiresUserInteraction").ShouldNotBeNull().Value.ShouldBe("true");
         Attribute(actualValues.Element("Chemical").ShouldNotBeNull(), "TrackingId").ShouldBe(MaterialTrackingId.ToString());
         Attribute(actualValues.Element("Amount").ShouldNotBeNull(), "Value").ShouldBe("48.5");
@@ -474,9 +526,10 @@ public class OperationXmlWriterTests
         parameters.MaximumAmount.Design = new UnitValueJson { Value = 100, Unit = "mL" };
         var charge = Ran(new ChargeOperationJson { Material = Material, Parameters = parameters, Peripherals = { Peripheral } });
 
-        var parameterSet = ActualValues(await Convert(charge), "DoseAtRateOperation")
-            .Element("AutomaticSetpointControlledByExpressionParameterSet").ShouldNotBeNull();
+        var xml = await Convert(charge);
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "DoseAtRateOperation").Element("AutomaticSetpointControlledByExpressionParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("EndCondition").ShouldNotBeNull().Element("Condition1").ShouldNotBeNull(), "TrendExpression").ShouldBe("Tr");
         Attribute(parameterSet.Element("HoldExpression").ShouldNotBeNull().Element("Condition1").ShouldNotBeNull(), "ComparisonOperator").ShouldBe(">=");
         Attribute(parameterSet.Element("MaximumDosedAmount").ShouldNotBeNull(), "Value").ShouldBe("100");
@@ -491,9 +544,10 @@ public class OperationXmlWriterTests
         parameters.MaximumRate.Design = new UnitValueJson { Value = 5, Unit = "mL/min" };
         var charge = Ran(new ChargeOperationJson { Material = Material, Parameters = parameters, Peripherals = { Peripheral } });
 
-        var parameterSet = ActualValues(await Convert(charge), "DoseAtRateOperation")
-            .Element("AutomaticRateControlledByExpressionParameterSet").ShouldNotBeNull();
+        var xml = await Convert(charge);
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "DoseAtRateOperation").Element("AutomaticRateControlledByExpressionParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("MaximumDosingRate").ShouldNotBeNull(), "Value").ShouldBe("5");
         Attribute(parameterSet.Element("Amount").ShouldNotBeNull(), "Value").ShouldBe("48.5");
         parameterSet.Element("RateExpression").ShouldNotBeNull().Value.ShouldBe("Tr / 10");
@@ -505,8 +559,10 @@ public class OperationXmlWriterTests
         var parameters = new ChargeByRateExpressionParametersJson { RateExpression = "2", EndConditionExpression = "Tr = 30" };
         var charge = Ran(new ChargeOperationJson { Material = Material, Parameters = parameters, Peripherals = { Peripheral } });
 
-        var parameterSet = ActualValues(await Convert(charge), "DoseAtRateOperation").Element("AutomaticParameterSet").ShouldNotBeNull();
+        var xml = await Convert(charge);
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "DoseAtRateOperation").Element("AutomaticParameterSet").ShouldNotBeNull();
         parameterSet.Element("EndConditionDescription").ShouldNotBeNull().Value.ShouldBe("Tr = 30");
     }
 
@@ -517,9 +573,10 @@ public class OperationXmlWriterTests
         parameters.Ph.Design = new UnitValueJson { Value = 7.5, Unit = "pH" };
         parameters.Rate.Design = new UnitValueJson { Value = 0.1, Unit = "pH/min" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new ControlPhOperationJson { Parameters = parameters })), "ControlPHOperation")
-            .Element("RampByRateParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ControlPhOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "ControlPHOperation").Element("RampByRateParameterSet").ShouldNotBeNull();
         Attribute(parameterSet, "PHDosingType").ShouldBe("Base");
         Attribute(parameterSet, "PHEndValue").ShouldBe("7.5");
         Attribute(parameterSet, "MinPHDeviation").ShouldBe("NaN");
@@ -535,9 +592,10 @@ public class OperationXmlWriterTests
         var parameters = new ControlPhParametersHoldActualJson { DosingType = PhDosingTypeJson.Acid, Material = Material };
         parameters.MaxChargedQuantity.Design = new UnitValueJson { Value = value, Unit = unit };
 
-        var maxDosingAmount = ActualValues(await Convert(Ran(new ControlPhOperationJson { Parameters = parameters })), "ControlPHOperation")
-            .Descendants("MaxPHDosingAmount").ShouldHaveSingleItem();
+        var xml = await Convert(Ran(new ControlPhOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var maxDosingAmount = ActualValues(xml, "ControlPHOperation").Descendants("MaxPHDosingAmount").ShouldHaveSingleItem();
         Attribute(maxDosingAmount, "Value").ShouldBe(expectedValue);
         Attribute(maxDosingAmount, "Unit").ShouldBe("mL");
     }
@@ -547,8 +605,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new ControlPhOperationJson { Parameters = new ControlPhParametersSwitchOffJson() });
 
-        var actualValues = ActualValues(await Convert(operation), "ControlPHOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "ControlPHOperation");
         actualValues.Element("SwitchOffParameterSet").ShouldNotBeNull();
     }
 
@@ -558,9 +618,10 @@ public class OperationXmlWriterTests
         var parameters = new ControlFinalControlElementOnDurationParametersJson();
         parameters.Value.Design = new UnitValueJson { Value = 40, Unit = "%" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters })), "ControlFCEOperation")
-            .Element("SwitchOnDefinedTimeParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "ControlFCEOperation").Element("SwitchOnDefinedTimeParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("EndValue").ShouldNotBeNull(), "Unit").ShouldBe("%");
         parameterSet.Element("Duration").ShouldNotBeNull();
     }
@@ -571,9 +632,10 @@ public class OperationXmlWriterTests
         var parameters = new ControlFinalControlElementOnParametersJson();
         parameters.Value.Design = new UnitValueJson { Value = 40, Unit = "%" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters })), "ControlFCEOperation")
-            .Element("SwitchOnUndefinedTimeParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "ControlFCEOperation").Element("SwitchOnUndefinedTimeParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("EndValue").ShouldNotBeNull(), "Value").ShouldBe("40");
     }
 
@@ -583,9 +645,10 @@ public class OperationXmlWriterTests
         var parameters = new ControlFinalControlElementRampByDurationParametersJson();
         parameters.EndValue.Design = new UnitValueJson { Value = 80, Unit = "%" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters })), "ControlFCEOperation")
-            .Element("RampByDurationParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "ControlFCEOperation").Element("RampByDurationParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("EndValue").ShouldNotBeNull(), "Value").ShouldBe("80");
         Attribute(parameterSet.Element("Duration").ShouldNotBeNull(), "Value").ShouldBe("30");
     }
@@ -595,8 +658,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new ControlFinalControlElementOperationJson { Parameters = new ControlFinalControlElementOffParametersJson() });
 
-        var actualValues = ActualValues(await Convert(operation), "ControlFCEOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "ControlFCEOperation");
         actualValues.Element("SwitchOffParameterSet").ShouldNotBeNull();
     }
 
@@ -605,9 +670,10 @@ public class OperationXmlWriterTests
     {
         var parameters = new ControlFinalControlElementByExpressionParametersJson { ControlExpression = "Tr * 2", EndConditionExpression = "Tr < 20" };
 
-        var parameterSet = ActualValues(await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters })), "ControlFCEOperation")
-            .Element("ControlledByExpressionParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ControlFinalControlElementOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "ControlFCEOperation").Element("ControlledByExpressionParameterSet").ShouldNotBeNull();
         parameterSet.Element("SetPointExpression").ShouldNotBeNull().Value.ShouldBe("Tr * 2");
         parameterSet.Element("EndCondition").ShouldNotBeNull();
     }
@@ -617,9 +683,10 @@ public class OperationXmlWriterTests
     {
         var parameters = new ControlBalanceOnParametersJson { Material = Material, WaitForStable = true };
 
-        var parameterSet = ActualValues(await Convert(Ran(new ControlBalanceOperationJson { Parameters = parameters })), "ControlBalanceOperation")
-            .Element("SwitchOnParameterSet").ShouldNotBeNull();
+        var xml = await Convert(Ran(new ControlBalanceOperationJson { Parameters = parameters }));
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "ControlBalanceOperation").Element("SwitchOnParameterSet").ShouldNotBeNull();
         Attribute(parameterSet.Element("Chemical").ShouldNotBeNull(), "TrackingId").ShouldBe(MaterialTrackingId.ToString());
         parameterSet.Element("TryToWaitForStableValue").ShouldNotBeNull().Value.ShouldBe("true");
     }
@@ -629,8 +696,10 @@ public class OperationXmlWriterTests
     {
         var operation = Ran(new ControlBalanceOperationJson { Parameters = new ControlBalanceOffParametersJson() });
 
-        var actualValues = ActualValues(await Convert(operation), "ControlBalanceOperation");
+        var xml = await Convert(operation);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "ControlBalanceOperation");
         actualValues.Element("SwitchOffParameterSet").ShouldNotBeNull();
     }
 
@@ -641,8 +710,10 @@ public class OperationXmlWriterTests
         parameters.Quantity.Design = new UnitValueJson { Value = 2, Unit = "mL" };
         var sample = Ran(new SampleOperationJson { Parameters = parameters, CollectedSamples = { CollectedSample("S-1") } });
 
-        var actualValues = ActualValues(await Convert(sample), "TakeSampleOperation");
+        var xml = await Convert(sample);
 
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "TakeSampleOperation");
         var collectedSample = actualValues.Element("ManualParameterSet").ShouldNotBeNull().Element("Sample").ShouldNotBeNull();
         Attribute(collectedSample, "Id").ShouldBe("S-1");
         Attribute(collectedSample, "TimeUTC").ShouldBe("2026-11-24T10:20:00Z");
@@ -657,8 +728,10 @@ public class OperationXmlWriterTests
         parameters.DilutionFactor.Design = new UnitValueJson { Value = 10, Unit = string.Empty };
         var sample = Ran(new SampleOperationJson { Parameters = parameters, Peripherals = { Peripheral }, CollectedSamples = { CollectedSample("S-1") } });
 
-        var parameterSet = ActualValues(await Convert(sample), "TakeSampleOperation").Element("AutomaticParameterSet").ShouldNotBeNull();
+        var xml = await Convert(sample);
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "TakeSampleOperation").Element("AutomaticParameterSet").ShouldNotBeNull();
         parameterSet.Element("DilutionFactor").ShouldNotBeNull().Value.ShouldBe("10");
         Attribute(parameterSet.Element("Sample").ShouldNotBeNull(), "Id").ShouldBe("S-1");
     }
@@ -673,14 +746,16 @@ public class OperationXmlWriterTests
             CollectedSamples = { CollectedSample("S-1"), CollectedSample("S-2") },
         });
 
-        var parameterSet = ActualValues(await Convert(sample), "TakeSampleOperation").Element("StartSequenceParameterSet").ShouldNotBeNull();
+        var xml = await Convert(sample);
 
+        ShouldBeValid(xml);
+        var parameterSet = ActualValues(xml, "TakeSampleOperation").Element("StartSequenceParameterSet").ShouldNotBeNull();
         parameterSet.Element("Samples").ShouldNotBeNull().Elements("Sample").Select(element => Attribute(element, "Id")).ShouldBe(new[] { "S-1", "S-2" });
     }
 
     private static SampleJson CollectedSample(string id) => new() { Id = id, TimeUtc = OperationStart.AddMinutes(10) };
 
-    private async Task<XDocument> Convert(params OperationJson[] operations)
+    private async Task<string> Convert(params OperationJson[] operations)
     {
         var sequence = new OperationSequenceJson();
         foreach (var operation in operations)
@@ -712,10 +787,8 @@ public class OperationXmlWriterTests
 
         using var output = new MemoryStream();
         await _converter.Convert(experiment, experimentJsonWithTrends: null, output, TestContext.Current.CancellationToken);
-        var xml = System.Text.Encoding.UTF8.GetString(output.ToArray());
 
-        ShouldBeValid(xml);
-        return XDocument.Parse(xml);
+        return Encoding.UTF8.GetString(output.ToArray());
     }
 
     private static T Ran<T>(T operation)
@@ -728,6 +801,6 @@ public class OperationXmlWriterTests
         return operation;
     }
 
-    private static XElement ActualValues(XDocument document, string operationName) =>
-        document.Descendants(operationName).ShouldHaveSingleItem().Element("ActualValues").ShouldNotBeNull();
+    private static XElement ActualValues(string xml, string operationName) =>
+        XDocument.Parse(xml).Descendants(operationName).ShouldHaveSingleItem().Element("ActualValues").ShouldNotBeNull();
 }
