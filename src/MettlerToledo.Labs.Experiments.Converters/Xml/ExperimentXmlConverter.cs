@@ -11,6 +11,7 @@ using System.Xml;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Equipments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Materials;
+using MettlerToledo.Labs.Experiments.Clients.Experiments.Operations;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Trends;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Units;
 
@@ -53,6 +54,7 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
     {
         var times = ExperimentTimes.From(experiment);
         var startedStages = GetStartedStages(experiment.Process.Stages);
+        var materials = GetMaterials(experiment.Materials);
 
         var settings = new XmlWriterSettings
         {
@@ -64,10 +66,10 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
 
         using var writer = XmlWriter.Create(output, settings);
         await writer.WriteStartDocumentAsync();
-        await writer.WriteStartElementAsync(null, "Experiment", null);
+        await writer.WriteStartElementAsync("Experiment");
         await WriteExperimentAttributes(writer, experiment, times);
 
-        await WriteProcess(writer, experiment.Process, startedStages, times, cancellationToken);
+        await WriteProcess(writer, experiment.Process, startedStages, times, materials, cancellationToken);
         await WriteChemicals(writer, experiment.Materials);
         await WriteEquipment(writer, startedStages.Select(started => started.Stage));
 
@@ -83,18 +85,18 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
 
     private static async Task WriteExperimentAttributes(XmlWriter writer, ExperimentJson experiment, ExperimentTimes times)
     {
-        await WriteAttribute(writer, "SchemaVersion", SchemaVersion);
-        await WriteAttribute(writer, "UniqueElnId", experiment.UniqueElnId);
-        await WriteOptionalAttribute(writer, "Name", experiment.Name);
-        await WriteOptionalAttribute(writer, "Suffix", experiment.Suffix);
-        await WriteOptionalAttribute(writer, "User", experiment.User);
-        await WriteOptionalAttribute(writer, "Project", experiment.Project);
-        await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(experiment.TrackingId));
-        await WriteOptionalAttribute(writer, "StartTimeUTC", times.Start);
-        await WriteOptionalAttribute(writer, "CompletionTimeUTC", times.Completion);
-        await WriteOptionalAttribute(writer, "TimeZone", experiment.TimeZone);
-        await WriteAttribute(writer, "Application", Application);
-        await WriteAttribute(writer, "ExperimentStatus", ExperimentStatus);
+        await writer.WriteAttribute("SchemaVersion", SchemaVersion);
+        await writer.WriteAttribute("UniqueElnId", experiment.UniqueElnId);
+        await writer.WriteOptionalAttribute("Name", experiment.Name);
+        await writer.WriteOptionalAttribute("Suffix", experiment.Suffix);
+        await writer.WriteOptionalAttribute("User", experiment.User);
+        await writer.WriteOptionalAttribute("Project", experiment.Project);
+        await writer.WriteAttribute("TrackingId", XmlValues.TrackingId(experiment.TrackingId));
+        await writer.WriteOptionalAttribute("StartTimeUTC", times.Start);
+        await writer.WriteOptionalAttribute("CompletionTimeUTC", times.Completion);
+        await writer.WriteOptionalAttribute("TimeZone", experiment.TimeZone);
+        await writer.WriteAttribute("Application", Application);
+        await writer.WriteAttribute("ExperimentStatus", ExperimentStatus);
     }
 
     /// <summary>
@@ -130,64 +132,130 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         ProcessJson process,
         List<(StageJson Stage, List<StartedPhase> Phases)> startedStages,
         ExperimentTimes times,
+        IReadOnlyDictionary<Guid, MaterialPortionJson> materials,
         CancellationToken cancellationToken)
     {
-        await writer.WriteStartElementAsync(null, "Process", null);
-        await WriteAttribute(writer, "ProcessType", process.ProcessType.ToString());
-        await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(process.TrackingId));
+        await writer.WriteStartElementAsync("Process");
+        await writer.WriteAttribute("ProcessType", process.ProcessType.ToString());
+        await writer.WriteAttribute("TrackingId", XmlValues.TrackingId(process.TrackingId));
 
-        await writer.WriteStartElementAsync(null, "Stages", null);
+        await writer.WriteStartElementAsync("Stages");
         foreach (var (stage, phases) in startedStages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await WriteStage(writer, stage, phases, times);
+            await WriteStage(writer, stage, phases, times, materials);
         }
 
         await writer.WriteEndElementAsync();
         await writer.WriteEndElementAsync();
     }
 
-    private static async Task WriteStage(XmlWriter writer, StageJson stage, List<StartedPhase> phases, ExperimentTimes times)
+    private static async Task WriteStage(
+        XmlWriter writer,
+        StageJson stage,
+        List<StartedPhase> phases,
+        ExperimentTimes times,
+        IReadOnlyDictionary<Guid, MaterialPortionJson> materials)
     {
-        await writer.WriteStartElementAsync(null, "Stage", null);
-        await WriteAttribute(writer, "StageType", GetStageTypeName(stage.StageType));
-        await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(stage.TrackingId));
+        await writer.WriteStartElementAsync("Stage");
+        await writer.WriteAttribute("StageType", GetStageTypeName(stage.StageType));
+        await writer.WriteAttribute("TrackingId", XmlValues.TrackingId(stage.TrackingId));
 
-        await writer.WriteStartElementAsync(null, "Phases", null);
+        await writer.WriteStartElementAsync("Phases");
         for (var index = 0; index < phases.Count; index++)
         {
-            await WritePhase(writer, phases[index], index + 1, times);
+            await WritePhase(writer, phases[index], index + 1, times, materials);
         }
 
         await writer.WriteEndElementAsync();
         await writer.WriteEndElementAsync();
     }
 
-    private static async Task WritePhase(XmlWriter writer, StartedPhase phase, int phaseNumber, ExperimentTimes times)
+    private static async Task WritePhase(
+        XmlWriter writer,
+        StartedPhase phase,
+        int phaseNumber,
+        ExperimentTimes times,
+        IReadOnlyDictionary<Guid, MaterialPortionJson> materials)
     {
         var (group, start, completion) = phase;
 
-        await writer.WriteStartElementAsync(null, "Phase", null);
-        await WriteAttribute(writer, "Name", $"Phase {phaseNumber}");
-        await WriteAttribute(writer, "StartTimeUTC", XmlValues.FormatDateTime(start));
-        await WriteAttribute(writer, "StartTimeRelative", XmlValues.FormatDuration(times.RelativeTo(start)));
-        await WriteAttribute(writer, "CompletionTimeUTC", XmlValues.FormatDateTime(completion));
-        await WriteAttribute(writer, "CompletionTimeRelative", XmlValues.FormatDuration(times.RelativeTo(completion)));
-        await WriteAttribute(writer, "CompletionStatus", CompletionStatusSucceeded);
-        await WriteAttribute(writer, "TrackingId", Guid.NewGuid().ToString());
+        await writer.WriteStartElementAsync("Phase");
+        await writer.WriteAttribute("Name", $"Phase {phaseNumber}");
+        await writer.WriteAttribute("StartTimeUTC", XmlValues.FormatDateTime(start));
+        await writer.WriteAttribute("StartTimeRelative", XmlValues.FormatDuration(times.RelativeTo(start)));
+        await writer.WriteAttribute("CompletionTimeUTC", XmlValues.FormatDateTime(completion));
+        await writer.WriteAttribute("CompletionTimeRelative", XmlValues.FormatDuration(times.RelativeTo(completion)));
+        await writer.WriteAttribute("CompletionStatus", CompletionStatusSucceeded);
+        await writer.WriteAttribute("TrackingId", Guid.NewGuid().ToString());
 
-        await writer.WriteStartElementAsync(null, "TrendValues", null);
-        await writer.WriteEndElementAsync();
+        var operations = group.OperationSequences.SelectMany(sequence => sequence.Operations);
+        await WriteNotes(writer, operations.OfType<ObservationOperationJson>());
 
-        await writer.WriteStartElementAsync(null, "OperationSequences", null);
-        foreach (var _ in group.OperationSequences)
+        await writer.WriteEmptyElement("TrendValues");
+
+        await writer.WriteStartElementAsync("OperationSequences");
+        foreach (var sequence in group.OperationSequences)
         {
-            await writer.WriteStartElementAsync(null, "OperationSequence", null);
+            await writer.WriteStartElementAsync("OperationSequence");
+            foreach (var operation in sequence.Operations)
+            {
+                await OperationXmlWriter.Write(writer, operation, times, materials);
+            }
+
             await writer.WriteEndElementAsync();
         }
 
         await writer.WriteEndElementAsync();
         await writer.WriteEndElementAsync();
+    }
+
+    /// <summary>
+    /// Writes the observations as notes of the phase.
+    /// </summary>
+    private static async Task WriteNotes(XmlWriter writer, IEnumerable<ObservationOperationJson> observations)
+    {
+        var notes = new List<(DateTime Time, string Text)>();
+        foreach (var observation in observations)
+        {
+            if ((observation.ObservationTime ?? observation.StartTimeUtc) is { } time)
+            {
+                notes.Add((time, observation.Notes));
+            }
+        }
+
+        if (notes.Count == 0)
+        {
+            return;
+        }
+
+        await writer.WriteStartElementAsync("Notes");
+        foreach (var (time, text) in notes)
+        {
+            await writer.WriteStartElementAsync("Note");
+            await writer.WriteAttribute("OccurrenceTimeUTC", XmlValues.FormatDateTime(time));
+            await writer.WriteAttribute("Note", text);
+            await writer.WriteEndElementAsync();
+        }
+
+        await writer.WriteEndElementAsync();
+    }
+
+    /// <summary>
+    /// Gets the materials by their tracking id, the operations reference the materials they use by it.
+    /// </summary>
+    private static Dictionary<Guid, MaterialPortionJson> GetMaterials(IEnumerable<MaterialPortionJson> materials)
+    {
+        var materialsByTrackingId = new Dictionary<Guid, MaterialPortionJson>();
+        foreach (var material in materials)
+        {
+            if (material.TrackingId != Guid.Empty && !materialsByTrackingId.ContainsKey(material.TrackingId))
+            {
+                materialsByTrackingId.Add(material.TrackingId, material);
+            }
+        }
+
+        return materialsByTrackingId;
     }
 
     private static async Task WriteChemicals(XmlWriter writer, IList<MaterialPortionJson> materials)
@@ -197,7 +265,7 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
             return;
         }
 
-        await writer.WriteStartElementAsync(null, "Chemicals", null);
+        await writer.WriteStartElementAsync("Chemicals");
         foreach (var material in materials)
         {
             await WriteChemical(writer, material);
@@ -208,15 +276,15 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
 
     private static async Task WriteChemical(XmlWriter writer, MaterialPortionJson material)
     {
-        await writer.WriteStartElementAsync(null, "Chemical", null);
-        await WriteAttribute(writer, "Name", material.Name);
+        await writer.WriteStartElementAsync("Chemical");
+        await writer.WriteAttribute("Name", material.Name);
         if (ChemicalRoles.TryGetValue(material.Role, out var role))
         {
-            await WriteAttribute(writer, "Role", role);
+            await writer.WriteAttribute("Role", role);
         }
 
-        await WriteOptionalAttribute(writer, "LotNumber", material.LotNumber);
-        await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(material.TrackingId));
+        await writer.WriteOptionalAttribute("LotNumber", material.LotNumber);
+        await writer.WriteAttribute("TrackingId", XmlValues.TrackingId(material.TrackingId));
 
         await WriteChemicalAmount(writer, material.Quantity.Actual ?? material.Quantity.Design, material.Density);
 
@@ -227,17 +295,17 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
     {
         var isVolume = amount is not null && XmlValues.IsVolumeUnit(amount.Unit);
 
-        await writer.WriteStartElementAsync(null, isVolume ? "VolumeAmount" : "MassAmount", null);
+        await writer.WriteStartElementAsync(isVolume ? "VolumeAmount" : "MassAmount");
         if (amount is not null && (isVolume || XmlValues.IsMassUnit(amount.Unit)))
         {
-            await WriteAttribute(writer, "Value", XmlValues.FormatDouble(amount.Value));
-            await WriteAttribute(writer, "Unit", amount.Unit);
+            await writer.WriteAttribute("Value", XmlValues.FormatDouble(amount.Value));
+            await writer.WriteAttribute("Unit", amount.Unit);
 
             if (density is not null && XmlValues.DensityUnit(density.Unit) is { } densityUnit)
             {
-                await writer.WriteStartElementAsync(null, "Density", null);
-                await WriteAttribute(writer, "Value", XmlValues.FormatDouble(density.Value));
-                await WriteAttribute(writer, "Unit", densityUnit);
+                await writer.WriteStartElementAsync("Density");
+                await writer.WriteAttribute("Value", XmlValues.FormatDouble(density.Value));
+                await writer.WriteAttribute("Unit", densityUnit);
                 await writer.WriteEndElementAsync();
             }
         }
@@ -253,14 +321,14 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
             return;
         }
 
-        await writer.WriteStartElementAsync(null, "EquipmentCollection", null);
+        await writer.WriteStartElementAsync("EquipmentCollection");
         foreach (var item in equipment)
         {
-            await writer.WriteStartElementAsync(null, "Equipment", null);
-            await WriteAttribute(writer, "Name", string.IsNullOrWhiteSpace(item.Model) ? item.Category.ToString() : item.Model);
-            await WriteOptionalAttribute(writer, "SerialNumber", item.SerialNumber);
-            await WriteOptionalAttribute(writer, "Description", (item as EquipmentInstanceJson)?.Description);
-            await WriteAttribute(writer, "TrackingId", XmlValues.TrackingId(item.TrackingId));
+            await writer.WriteStartElementAsync("Equipment");
+            await writer.WriteAttribute("Name", string.IsNullOrWhiteSpace(item.Model) ? item.Category.ToString() : item.Model);
+            await writer.WriteOptionalAttribute("SerialNumber", item.SerialNumber);
+            await writer.WriteOptionalAttribute("Description", (item as EquipmentInstanceJson)?.Description);
+            await writer.WriteAttribute("TrackingId", XmlValues.TrackingId(item.TrackingId));
             await writer.WriteEndElementAsync();
         }
 
@@ -287,7 +355,7 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
 
     private static async Task WriteTrends(XmlWriter writer, Stream experimentJsonWithTrends, CancellationToken cancellationToken)
     {
-        await writer.WriteStartElementAsync(null, "Trends", null);
+        await writer.WriteStartElementAsync("Trends");
         await ExperimentJsonSerializer.ReadTrends(experimentJsonWithTrends, async (_, trend) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -299,15 +367,15 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
 
     private static async Task WriteTrend(XmlWriter writer, TrendJson trend)
     {
-        await writer.WriteStartElementAsync(null, "Trend", null);
-        await WriteOptionalAttribute(writer, "Name", trend.Name);
-        await WriteOptionalAttribute(writer, "Unit", trend.Unit);
-        await WriteAttribute(writer, "StartTimeUTC", XmlValues.FormatDateTime(trend.StartTimeUtc));
+        await writer.WriteStartElementAsync("Trend");
+        await writer.WriteOptionalAttribute("Name", trend.Name);
+        await writer.WriteOptionalAttribute("Unit", trend.Unit);
+        await writer.WriteAttribute("StartTimeUTC", XmlValues.FormatDateTime(trend.StartTimeUtc));
 
         foreach (var value in trend.Values)
         {
-            await writer.WriteStartElementAsync(null, "V", null);
-            await WriteAttribute(writer, "T", XmlValues.FormatTrendTime(value.RelativeTime));
+            await writer.WriteStartElementAsync("V");
+            await writer.WriteAttribute("T", XmlValues.FormatTrendTime(value.RelativeTime));
             await writer.WriteStringAsync(XmlValues.FormatDouble(value.Value));
             await writer.WriteEndElementAsync();
         }
@@ -326,24 +394,5 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         return name.EndsWith(StageTypeSuffix, StringComparison.Ordinal)
             ? name.Substring(0, name.Length - StageTypeSuffix.Length)
             : name;
-    }
-
-    private static Task WriteAttribute(XmlWriter writer, string name, string value) =>
-        writer.WriteAttributeStringAsync(null, name, null, value);
-
-    private static async Task WriteOptionalAttribute(XmlWriter writer, string name, string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            await WriteAttribute(writer, name, value);
-        }
-    }
-
-    private static async Task WriteOptionalAttribute(XmlWriter writer, string name, DateTime? value)
-    {
-        if (value is { } time)
-        {
-            await WriteAttribute(writer, name, XmlValues.FormatDateTime(time));
-        }
     }
 }
