@@ -346,12 +346,15 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
         var equipment = new List<EquipmentJson>();
         foreach (var item in stages.SelectMany(stage => stage.EquipmentCollection))
         {
-            var isListed = (item.TrackingId != Guid.Empty && !trackingIds.Add(item.TrackingId)) ||
-                (!string.IsNullOrWhiteSpace(item.SerialNumber) && !instruments.Add((item.Model, item.SerialNumber)));
+            var isListed = (item.TrackingId != Guid.Empty && trackingIds.Contains(item.TrackingId)) ||
+                (!string.IsNullOrWhiteSpace(item.SerialNumber) && instruments.Contains((item.Model, item.SerialNumber)));
             if (!isListed)
             {
                 equipment.Add(item);
             }
+
+            trackingIds.Add(item.TrackingId);
+            instruments.Add((item.Model, item.SerialNumber));
         }
 
         return equipment;
