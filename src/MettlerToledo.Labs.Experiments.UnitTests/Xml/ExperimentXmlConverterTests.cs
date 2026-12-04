@@ -276,6 +276,36 @@ public class ExperimentXmlConverterTests
     }
 
     [Fact]
+    public async Task Convert_InstrumentWithOwnEntryInEachStage_WritesItOnce()
+    {
+        var experiment = FullExperiment();
+        var crystallization = experiment.Process.Stages[1];
+        crystallization.StartTimeUtc = StageCompletion;
+        crystallization.CompletionTimeUtc = ExperimentCompletion;
+        crystallization.EquipmentCollection[0].TrackingId = Guid.NewGuid();
+
+        var equipment = (await ConvertToDocument(experiment)).Descendants("Equipment").ShouldHaveSingleItem();
+
+        Attribute(equipment, "SerialNumber").ShouldBe("14357");
+        Attribute(equipment, "TrackingId").ShouldBe(EquipmentTrackingId.ToString());
+    }
+
+    [Fact]
+    public async Task Convert_InstrumentsWithDifferentSerialNumbers_WritesBoth()
+    {
+        var experiment = FullExperiment();
+        var crystallization = experiment.Process.Stages[1];
+        crystallization.StartTimeUtc = StageCompletion;
+        crystallization.CompletionTimeUtc = ExperimentCompletion;
+        crystallization.EquipmentCollection[0].TrackingId = Guid.NewGuid();
+        crystallization.EquipmentCollection[0].SerialNumber = "20891";
+
+        var equipment = (await ConvertToDocument(experiment)).Descendants("Equipment").ToList();
+
+        equipment.Select(item => Attribute(item, "SerialNumber")).ShouldBe(["14357", "20891"]);
+    }
+
+    [Fact]
     public async Task Convert_TrendStream_WritesTrendValuesWithTrendTimes()
     {
         var experiment = FullExperiment();
