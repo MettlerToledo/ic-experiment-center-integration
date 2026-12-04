@@ -337,14 +337,18 @@ public sealed class ExperimentXmlConverter : IExperimentXmlConverter
 
     /// <summary>
     /// Gets the equipment of all stages, equipment used in several stages is listed once.
+    /// Every stage can have its own entry for the same instrument, the serial number tells that it is the same one.
     /// </summary>
     private static List<EquipmentJson> GetDistinctEquipment(IEnumerable<StageJson> stages)
     {
         var trackingIds = new HashSet<Guid>();
+        var instruments = new HashSet<(string Model, string SerialNumber)>();
         var equipment = new List<EquipmentJson>();
         foreach (var item in stages.SelectMany(stage => stage.EquipmentCollection))
         {
-            if (item.TrackingId == Guid.Empty || trackingIds.Add(item.TrackingId))
+            var isListed = (item.TrackingId != Guid.Empty && !trackingIds.Add(item.TrackingId)) ||
+                (!string.IsNullOrWhiteSpace(item.SerialNumber) && !instruments.Add((item.Model, item.SerialNumber)));
+            if (!isListed)
             {
                 equipment.Add(item);
             }
