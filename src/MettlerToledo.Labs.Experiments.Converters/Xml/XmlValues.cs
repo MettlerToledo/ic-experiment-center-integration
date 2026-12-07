@@ -90,6 +90,40 @@ internal static class XmlValues
         .With("rps", "Hz");
 
     /// <summary>
+    /// The pressure units of the schema.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, SchemaUnit> PressureUnits = Units(
+        "bar", "mbar", "Pa", "kPa", "MPa", "mmHg", "torr", "atm", "psig", "psi");
+
+    /// <summary>
+    /// The flow rate units of the schema.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, SchemaUnit> FlowRateUnits = Units(
+        "l/s", "L/s", "l/h", "L/h", "l/min", "L/min", "mL/min", "ml/min", "m^3/h", "cm3/s", "m3/s", "m3/h", "l/d", "L/d");
+
+    /// <summary>
+    /// The length units of the schema.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, SchemaUnit> LengthUnits = Units("nm", "um", "μm", "mm", "cm", "m");
+
+    /// <summary>
+    /// The mass rate units of the schema.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, SchemaUnit> MassRateUnits = Units(
+        "g/s", "g/sec", "g/min", "g/d", "kg/s", "kg/h", "kg/d");
+
+    /// <summary>
+    /// The frequency units of the schema.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, SchemaUnit> FrequencyUnits = Units("Hz", "kHz", "MHz", "GHz");
+
+    /// <summary>
+    /// The torque unit of the schema.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, SchemaUnit> TorqueUnits = Units("Nm")
+        .With("N*m", "Nm");
+
+    /// <summary>
     /// Formats a UTC time as xs:dateTime.
     /// </summary>
     public static string FormatDateTime(DateTime time) =>

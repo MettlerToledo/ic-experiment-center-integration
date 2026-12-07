@@ -17,7 +17,7 @@ namespace MettlerToledo.Labs.Experiments.Converters.Xml;
 /// Writes the operations of an operation sequence
 /// with the actual values of the operation and the duration as observed by the system.
 /// </summary>
-internal static class OperationXmlWriter
+internal static partial class OperationXmlWriter
 {
     private const string OffState = "OffState";
 
@@ -105,6 +105,7 @@ internal static class OperationXmlWriter
         } => "ControlFCEOperation",
         ControlBalanceOperationJson { Parameters: ControlBalanceOnParametersJson or ControlBalanceOffParametersJson } => "ControlBalanceOperation",
         SampleOperationJson { Parameters: SingleSampleParametersJson or SequenceSampleParametersJson } => "TakeSampleOperation",
+        DynamicOperationJson dynamicOperation => FindManualOperation(dynamicOperation)?.ElementName,
         _ => null,
     };
 
@@ -131,6 +132,7 @@ internal static class OperationXmlWriter
                 WriteControlFinalControlElement(writer, controlFinalControlElement.Parameters, duration),
             ControlBalanceOperationJson controlBalance => WriteControlBalance(writer, controlBalance.Parameters),
             SampleOperationJson sample => WriteSample(writer, sample, duration),
+            DynamicOperationJson dynamicOperation => WriteManualOperation(writer, dynamicOperation, materials, duration),
             _ => Task.CompletedTask,
         };
     }
@@ -608,7 +610,7 @@ internal static class OperationXmlWriter
     private static async Task WriteOptionalParameter(
         XmlWriter writer,
         string name,
-        UnitValueParameterJson? parameter,
+        IUnitValueParameterJson? parameter,
         IReadOnlyDictionary<string, SchemaUnit> schemaUnits)
     {
         if (Value(parameter) is { } value)
@@ -636,5 +638,5 @@ internal static class OperationXmlWriter
         await writer.WriteEndElementAsync();
     }
 
-    private static UnitValueJson? Value(UnitValueParameterJson? parameter) => parameter?.Actual ?? parameter?.Design;
+    private static UnitValueJson? Value(IUnitValueParameterJson? parameter) => parameter?.Actual ?? parameter?.Design;
 }
