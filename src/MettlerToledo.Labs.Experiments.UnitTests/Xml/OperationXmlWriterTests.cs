@@ -92,13 +92,212 @@ public class OperationXmlWriterTests
         XDocument.Parse(xml).Descendants("WaitOperation").ShouldBeEmpty();
     }
 
-    [Fact]
-    public async Task Convert_OperationTypeNotInSchema_WritesNoOperation()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(OperationTypeJson.TakePicture)]
+    [InlineData(OperationTypeJson.Charge)]
+    public async Task Convert_DynamicOperationTypeNotInSchema_WritesNoOperation(OperationTypeJson? operationType)
     {
-        var xml = await Convert(Ran(new DynamicOperationJson()));
+        var xml = await Convert(Ran(new DynamicOperationJson { OperationType = operationType }));
 
         ShouldBeValid(xml);
         XDocument.Parse(xml).Descendants("OperationSequence").Single().HasElements.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(OperationTypeJson.Centrifuge, "CentrifugeOperation")]
+    [InlineData(OperationTypeJson.Chromatography, "ChromatographyOperation")]
+    [InlineData(OperationTypeJson.Concentrate, "ConcentrateOperation")]
+    [InlineData(OperationTypeJson.Discharge, "DischargeOperation")]
+    [InlineData(OperationTypeJson.Dry, "DryOperation")]
+    [InlineData(OperationTypeJson.Filter, "FilterOperation")]
+    [InlineData(OperationTypeJson.Homogenize, "HomogenizeOperation")]
+    [InlineData(OperationTypeJson.Hydrocyclone, "HydrocycloneOperation")]
+    [InlineData(OperationTypeJson.Inert, "InertOperation")]
+    [InlineData(OperationTypeJson.Mill, "MillOperation")]
+    [InlineData(OperationTypeJson.PackAndLabel, "PackAndLabelOperation")]
+    [InlineData(OperationTypeJson.PressureAdjust, "PressureAdjustOperation")]
+    [InlineData(OperationTypeJson.Recirculate, "RecirculateOperation")]
+    [InlineData(OperationTypeJson.Rinse, "RinseOperation")]
+    [InlineData(OperationTypeJson.Separate, "SeparateOperation")]
+    [InlineData(OperationTypeJson.Sieve, "SieveOperation")]
+    [InlineData(OperationTypeJson.Transfer, "TransferOperation")]
+    [InlineData(OperationTypeJson.Wash, "WashOperation")]
+    [InlineData(OperationTypeJson.WetMill, "WetMillOperation")]
+    [InlineData(OperationTypeJson.Settle, "SettleOperation")]
+    [InlineData(OperationTypeJson.Wait, "WaitOperation")]
+    [InlineData(OperationTypeJson.ResetIntegralQrRtc, "ResetIntegralQrRtcOperation")]
+    public async Task Convert_DynamicOperationWithoutParameters_WritesOperationOfItsType(OperationTypeJson operationType, string expectedElementName)
+    {
+        var xml = await Convert(Ran(new DynamicOperationJson { OperationType = operationType }));
+
+        ShouldBeValid(xml);
+        XDocument.Parse(xml).Descendants("OperationSequence").Single().Elements().ShouldHaveSingleItem()
+            .Name.LocalName.ShouldBe(expectedElementName);
+    }
+
+    [Fact]
+    public async Task Convert_SeparateOperationWithParameters_WritesParametersInSchemaOrder()
+    {
+        var operation = Ran(new DynamicOperationJson
+        {
+            OperationType = OperationTypeJson.Separate,
+            Parameters =
+            {
+                Minutes("Duration", design: 15, actual: 20),
+                new DynamicStringParameterJson { InternalName = "LowerLayer", StringValue = "Aqueous" },
+                new DynamicStringParameterJson { InternalName = "LowerLayerDescription", StringValue = string.Empty },
+                new DynamicStringParameterJson { InternalName = "UpperLayerDescription", StringValue = "Product in toluene" },
+                new DynamicMaterialReferenceParameterJson
+                {
+                    InternalName = "UpperLayerContent",
+                    Material = Material,
+                    MaterialPortionUsage = MaterialPortionUsageJson.Output,
+                },
+                new DynamicStringParameterJson { InternalName = "UpperLayer", StringValue = "Organic with product" },
+            },
+        });
+
+        var xml = await Convert(operation);
+
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "SeparateOperation");
+        actualValues.Elements().Select(element => element.Name.LocalName).ShouldBe(
+        [
+            "RequiresUserInteraction", "UpperLayer", "UpperLayerContent", "UpperLayerDescription", "UpperLayerAmount", "LowerLayer", "Duration",
+        ]);
+        actualValues.Element("UpperLayer").ShouldNotBeNull().Value.ShouldBe("Organic with product");
+        Attribute(actualValues.Element("UpperLayerContent").ShouldNotBeNull(), "TrackingId").ShouldBe(MaterialTrackingId.ToString());
+        actualValues.Element("UpperLayerDescription").ShouldNotBeNull().Value.ShouldBe("Product in toluene");
+        ShouldHaveValue(actualValues.Element("UpperLayerAmount"), "48.5", "mL");
+        ShouldHaveValue(actualValues.Element("Duration"), "20", "min");
+    }
+
+    [Fact]
+    public async Task Convert_MillOperationWithUnitValues_WritesValuesInSchemaUnits()
+    {
+        var operation = Ran(new DynamicOperationJson
+        {
+            OperationType = OperationTypeJson.Mill,
+            Parameters =
+            {
+                Parameter("Speed", 3000, "rpm"),
+                Parameter("SolidFeedRate", 2, "kg/h"),
+                Parameter("MillPressure", 500, "mbar"),
+                Parameter("VibrationFrequency", 50, "Hz"),
+                Parameter("Torque", 12, "N*m"),
+                Parameter("Temperature", 25, "°C"),
+                new DynamicStringParameterJson { InternalName = "EndCondition", StringValue = "Particles below 10 μm" },
+            },
+        });
+
+        var xml = await Convert(operation);
+
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "MillOperation");
+        ShouldHaveValue(actualValues.Element("Speed"), "3000", "rpm");
+        ShouldHaveValue(actualValues.Element("SolidFeedRate"), "2", "kg/h");
+        ShouldHaveValue(actualValues.Element("MillPressure"), "500", "mbar");
+        ShouldHaveValue(actualValues.Element("VibrationFrequency"), "50", "Hz");
+        ShouldHaveValue(actualValues.Element("Torque"), "12", "Nm");
+        ShouldHaveValue(actualValues.Element("Temperature"), "25", "°C");
+        actualValues.Element("EndConditionDescription").ShouldNotBeNull().Value.ShouldBe("Particles below 10 μm");
+    }
+
+    [Fact]
+    public async Task Convert_FilterOperationWithBooleansAndChoices_WritesThem()
+    {
+        var operation = Ran(new DynamicOperationJson
+        {
+            OperationType = OperationTypeJson.Filter,
+            Parameters =
+            {
+                new DynamicBooleanParameterJson { InternalName = "Recirculate", Value = true },
+                new DynamicBooleanParameterJson { InternalName = "WithVacuum", Value = false },
+                new DynamicStringParameterJson { InternalName = "Solid", StringValue = "Waste" },
+                Parameter("CakeHeight", 2.5, "cm"),
+            },
+        });
+
+        var xml = await Convert(operation);
+
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "FilterOperation");
+        actualValues.Element("Recirculate").ShouldNotBeNull().Value.ShouldBe("true");
+        actualValues.Element("WithVacuum").ShouldNotBeNull().Value.ShouldBe("false");
+        actualValues.Element("Solid").ShouldNotBeNull().Value.ShouldBe("Waste");
+        ShouldHaveValue(actualValues.Element("CakeHeight"), "2.5", "cm");
+    }
+
+    [Fact]
+    public async Task Convert_RecirculateOperationWithCycles_WritesCyclesAsNumber()
+    {
+        var operation = Ran(new DynamicOperationJson
+        {
+            OperationType = OperationTypeJson.Recirculate,
+            Parameters = { Parameter("Cycles", 3, string.Empty), Parameter("FlowRate", 120, "L/h") },
+        });
+
+        var xml = await Convert(operation);
+
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "RecirculateOperation");
+        actualValues.Element("Cycles").ShouldNotBeNull().Value.ShouldBe("3");
+        ShouldHaveValue(actualValues.Element("FlowRate"), "120", "L/h");
+    }
+
+    [Fact]
+    public async Task Convert_ChemicalOfMaterialNotInExperiment_WritesChemicalWithoutAmount()
+    {
+        var unknownMaterial = new MaterialPortionReferenceJson { TrackingId = Guid.NewGuid() };
+        var operation = Ran(new DynamicOperationJson
+        {
+            OperationType = OperationTypeJson.Discharge,
+            Parameters = { new DynamicMaterialReferenceParameterJson { InternalName = "Chemical", Material = unknownMaterial } },
+        });
+
+        var xml = await Convert(operation);
+
+        ShouldBeValid(xml);
+        var actualValues = ActualValues(xml, "DischargeOperation");
+        Attribute(actualValues.Element("Chemical").ShouldNotBeNull(), "TrackingId").ShouldBe(unknownMaterial.TrackingId.ToString());
+        actualValues.Element("Amount").ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(false, "true")]
+    [InlineData(true, "false")]
+    public async Task Convert_ManualOperationWithOrWithoutEquipment_WritesWhetherItRequiresUserInteraction(bool hasEquipment, string expected)
+    {
+        var operation = Ran(new DynamicOperationJson
+        {
+            OperationType = OperationTypeJson.Sieve,
+            Equipment = hasEquipment ? Instrument : null,
+        });
+
+        var xml = await Convert(operation);
+
+        ShouldBeValid(xml);
+        ActualValues(xml, "SieveOperation").Element("RequiresUserInteraction").ShouldNotBeNull().Value.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Convert_ManualWaitOperation_WritesManualCompletionWithMeasuredDuration()
+    {
+        var xml = await Convert(Ran(new DynamicOperationJson { OperationType = OperationTypeJson.Wait }));
+
+        ShouldBeValid(xml);
+        var manualCompletion = ActualValues(xml, "WaitOperation").Element("ManualCompletionParameterSet").ShouldNotBeNull();
+        ShouldHaveValue(manualCompletion.Element("Duration"), "30", "min");
+    }
+
+    [Fact]
+    public async Task Convert_ManualSettleOperation_WritesMeasuredDuration()
+    {
+        var xml = await Convert(Ran(new DynamicOperationJson { OperationType = OperationTypeJson.Settle }));
+
+        ShouldBeValid(xml);
+        ShouldHaveValue(ActualValues(xml, "SettleOperation").Element("Duration"), "30", "min");
     }
 
     [Theory]
@@ -799,6 +998,23 @@ public class OperationXmlWriterTests
         operation.CompletionTimeUtc = OperationCompletion;
         operation.CompletionStatus = OperationJson.CompletionStatusEnum.Complete;
         return operation;
+    }
+
+    private static DynamicUnitValueParameterJson Parameter(string name, double value, string unit) =>
+        new() { InternalName = name, Design = new UnitValueJson { Value = value, Unit = unit } };
+
+    private static DynamicUnitValueParameterJson Minutes(string name, double design, double actual) =>
+        new()
+        {
+            InternalName = name,
+            Design = new UnitValueJson { Value = design, Unit = "min" },
+            Actual = new UnitValueJson { Value = actual, Unit = "min" },
+        };
+
+    private static void ShouldHaveValue(XElement? element, string expectedValue, string expectedUnit)
+    {
+        Attribute(element.ShouldNotBeNull(), "Value").ShouldBe(expectedValue);
+        Attribute(element.ShouldNotBeNull(), "Unit").ShouldBe(expectedUnit);
     }
 
     private static XElement ActualValues(string xml, string operationName) =>
