@@ -202,6 +202,62 @@ public class ExperimentsPublicApiClientTests
         exception.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task ImportExperiment_Experiment_PostsExperimentJsonToExperimentsUrl()
+    {
+        var (client, handler) = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.Created));
+
+        await client.ImportExperiment(
+            new ExperimentJson { UniqueElnId = "Exp 0001", User = "scientist@example.com", Project = "PROJ2017" },
+            TestContext.Current.CancellationToken);
+
+        var request = handler.LastRequest.ShouldNotBeNull();
+        request.Method.ShouldBe(HttpMethod.Post);
+        request.RequestUri.ShouldNotBeNull().AbsolutePath.ShouldBe("/api/public/v1/experiments");
+        request.Content.ShouldNotBeNull().Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(JsonMediaType);
+        var requestContent = handler.LastRequestContent.ShouldNotBeNull();
+        requestContent.ShouldContain("\"uniqueElnId\":\"Exp 0001\"");
+        requestContent.ShouldContain("\"project\":\"PROJ2017\"");
+    }
+
+    [Fact]
+    public async Task ImportExperiment_BadRequestWithDetail_ThrowsInvalidDataExceptionWithDetail()
+    {
+        const string problemDetails = """{"type":null,"title":"Invalid user","detail":"The user 'user000' does not exist","status":400}""";
+        var (client, _) = CreateClient(_ => JsonResponse(problemDetails, HttpStatusCode.BadRequest));
+
+        var exception = await Should.ThrowAsync<InvalidDataException>(() =>
+            client.ImportExperiment(new ExperimentJson(), TestContext.Current.CancellationToken));
+
+        exception.Message.ShouldBe("The user 'user000' does not exist");
+    }
+
+    [Fact]
+    public async Task ImportExperiment_BadRequestWithoutDetail_ThrowsInvalidDataExceptionWithTitle()
+    {
+        const string problemDetails = """{"type":null,"title":"Invalid document format","detail":"","status":400}""";
+        var (client, _) = CreateClient(_ => JsonResponse(problemDetails, HttpStatusCode.BadRequest));
+
+        var exception = await Should.ThrowAsync<InvalidDataException>(() =>
+            client.ImportExperiment(new ExperimentJson(), TestContext.Current.CancellationToken));
+
+        exception.Message.ShouldBe("Invalid document format");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task ImportExperiment_FailureWithoutProblemDetails_ThrowsHttpRequestExceptionWithStatusCode(HttpStatusCode statusCode)
+    {
+        var (client, _) = CreateClient(_ => new HttpResponseMessage(statusCode));
+
+        var exception = await Should.ThrowAsync<HttpRequestException>(() =>
+            client.ImportExperiment(new ExperimentJson(), TestContext.Current.CancellationToken));
+
+        exception.StatusCode.ShouldBe(statusCode);
+    }
+
     private static (ExperimentsPublicApiClient Client, StubHttpMessageHandler Handler) CreateClient(
         Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
@@ -217,8 +273,8 @@ public class ExperimentsPublicApiClientTests
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
 
-    private static HttpResponseMessage JsonResponse(string body) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, JsonMediaType) };
+    private static HttpResponseMessage JsonResponse(string body, HttpStatusCode statusCode = HttpStatusCode.OK) =>
+        new(statusCode) { Content = new StringContent(body, Encoding.UTF8, JsonMediaType) };
 
     private static ContentDispositionHeaderValue Attachment(string fileName) =>
         new("attachment") { FileName = fileName };

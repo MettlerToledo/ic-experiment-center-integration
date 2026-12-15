@@ -36,6 +36,11 @@ public interface IExperimentsPublicApiClient
     Task<DownloadedFile> DownloadExperimentJson(Guid experimentId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Creates a planned experiment from the experiment JSON. Requires a user that may create experiments.
+    /// </summary>
+    Task ImportExperiment(ExperimentJson experiment, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Lists the analytical data files (SPC / CSV) across all stages of the experiment.
     /// </summary>
     Task<IReadOnlyList<AnalyticalDataFileJson>> GetAnalyticalDataFiles(

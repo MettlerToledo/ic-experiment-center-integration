@@ -3,7 +3,7 @@
 namespace MettlerToledo.Labs.Experiments.UnitTests.PublicApi;
 
 /// <summary>
-/// A test class that returns a caller supplied response and records the last request it received.
+/// A test class that returns a caller supplied response and records the last request it received with its content.
 /// </summary>
 internal sealed class StubHttpMessageHandler : HttpMessageHandler
 {
@@ -16,9 +16,12 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
 
     public HttpRequestMessage? LastRequest { get; private set; }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    public string? LastRequestContent { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         LastRequest = request;
-        return Task.FromResult(_responder(request));
+        LastRequestContent = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        return _responder(request);
     }
 }

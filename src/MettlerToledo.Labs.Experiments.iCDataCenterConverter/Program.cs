@@ -1,6 +1,7 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
 using MettlerToledo.Labs.Experiments.iCDataCenterConverter.Exporting;
+using MettlerToledo.Labs.Experiments.iCDataCenterConverter.Importing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -10,7 +11,7 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        if (args.Length != 3)
+        if (args.Length is not (3 or 4))
         {
             WriteUsage();
             return 1;
@@ -33,6 +34,10 @@ public static class Program
 
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddConcludedExperimentExport(baseAddress, apiKey, Directory.GetCurrentDirectory());
+        if (args.Length == 4)
+        {
+            builder.Services.AddPlannedExperimentImport(baseAddress, apiKey, args[3]);
+        }
 
         using var host = builder.Build();
 
@@ -43,6 +48,8 @@ public static class Program
             cancellation.Cancel();
         };
 
+        await host.StartAsync(cancellation.Token);
+
         var exporter = host.Services.GetRequiredService<IConcludedExperimentExporter>();
         try
         {
@@ -52,16 +59,21 @@ public static class Program
         {
             return 1;
         }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
 
         return 0;
     }
 
     private static void WriteUsage()
     {
-        Console.Error.WriteLine("Usage: <address> <apiKey> <fileTypes>");
+        Console.Error.WriteLine("Usage: <address> <apiKey> <fileTypes> [importFolder]");
         Console.Error.WriteLine("  <address>   Base URL of the iC Experiment Center, e.g. https://localhost:60479");
         Console.Error.WriteLine("  <apiKey>    A public API key with access to experiments");
         Console.Error.WriteLine($"  <fileTypes> Comma separated file types to export, e.g. Pdf,Json. Any of: {string.Join(", ", Enum.GetNames<ExportFileType>())}");
+        Console.Error.WriteLine("  [importFolder] Optional folder watched for planned experiment XML files to import");
     }
 
     private static bool TryParseFileTypes(string value, out IReadOnlyCollection<ExportFileType> fileTypes)

@@ -21,5 +21,8 @@
     <EmbeddedResource Include="Legacy\ExperimentExportSchema.xsd">
       <LogicalName>ExperimentExportSchema.xsd</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Legacy\ExperimentImportSchema.xsd">
+      <LogicalName>ExperimentImportSchema.xsd</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>
