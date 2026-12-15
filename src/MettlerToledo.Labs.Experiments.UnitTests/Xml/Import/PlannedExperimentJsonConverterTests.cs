@@ -95,6 +95,41 @@ public class PlannedExperimentJsonConverterTests
     }
 
     [Fact]
+    public void Convert_SeveralStages_StagesInTheOrderOfTheFile()
+    {
+        const string stages = """
+            <Stage StageType="Reaction"><Phases><Phase><OperationSequences /></Phase></Phases></Stage>
+            <Stage StageType="Filtration"><Phases><Phase><OperationSequences /></Phase></Phases></Stage>
+            <Stage StageType="Drying"><Phases><Phase><OperationSequences /></Phase></Phases></Stage>
+            """;
+
+        var experiment = _converter.Convert(Parse(Create(stages: stages)));
+
+        experiment.Process.Stages.Select(stage => stage.StageType)
+            .ShouldBe([StageTypeJson.ReactionStage, StageTypeJson.FiltrationStage, StageTypeJson.DryingStage]);
+    }
+
+    [Fact]
+    public void Convert_ProcessAndStageWithoutTrackingId_NewTrackingIds()
+    {
+        const string stages = """<Stage StageType="Reaction"><Phases><Phase><OperationSequences /></Phase></Phases></Stage>""";
+        var xml = Create(stages: stages).Replace($" TrackingId=\"{ProcessTrackingId}\"", "");
+
+        var experiment = _converter.Convert(Parse(xml));
+
+        experiment.Process.TrackingId.ShouldNotBe(Guid.Empty);
+        experiment.Process.Stages.ShouldHaveSingleItem().TrackingId.ShouldNotBe(Guid.Empty);
+    }
+
+    [Fact]
+    public void Convert_NoChemicalsAndSubstances_NoMaterials()
+    {
+        var experiment = _converter.Convert(Parse(Create(chemicals: "", substances: "")));
+
+        experiment.Materials.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Convert_ChemicalWithVolumeAndDensity_MaterialWithDesignVolumeAndDensity()
     {
         var experiment = _converter.Convert(Parse(Create()));
@@ -154,7 +189,41 @@ public class PlannedExperimentJsonConverterTests
     }
 
     [Fact]
-    public void Convert_ChemicalWithMassAndVolume_MaterialWithDesignMass()
+    public void Convert_MassAmountWithDensity_MaterialWithDesignMassAndDensity()
+    {
+        const string chemical = """
+            <Chemical Name="Water">
+              <MassAmount Value="3" Unit="g"><Density Value="0.5" Unit="g/ml" /></MassAmount>
+            </Chemical>
+            """;
+
+        var experiment = _converter.Convert(Parse(Create(chemicals: chemical, substances: "")));
+
+        var material = experiment.Materials.ShouldHaveSingleItem();
+        var design = material.Quantity.Design.ShouldNotBeNull();
+        design.Value.ShouldBe(3);
+        design.Unit.ShouldBe("g");
+        var density = material.Density.ShouldNotBeNull();
+        density.Value.ShouldBe(0.5);
+        density.Unit.ShouldBe("g/mL");
+    }
+
+    [Theory]
+    [InlineData("MassAmount", "g")]
+    [InlineData("VolumeAmount", "ml")]
+    public void Convert_AmountWithoutOtherAmountAndDensity_MaterialWithoutDensity(string amount, string unit)
+    {
+        var chemical = $"""<Chemical Name="Water"><{amount} Value="1" Unit="{unit}" /></Chemical>""";
+
+        var experiment = _converter.Convert(Parse(Create(chemicals: chemical, substances: "")));
+
+        var material = experiment.Materials.ShouldHaveSingleItem();
+        material.Quantity.Design.ShouldNotBeNull();
+        material.Density.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Convert_MassAmountWithVolumeAmount_MaterialWithDesignMassAndDensityFromMassAndVolume()
     {
         const string chemical = """
             <Chemical Name="Water">
@@ -168,7 +237,71 @@ public class PlannedExperimentJsonConverterTests
         var design = material.Quantity.Design.ShouldNotBeNull();
         design.Value.ShouldBe(1500);
         design.Unit.ShouldBe("mg");
-        material.Density.ShouldBeNull();
+        var density = material.Density.ShouldNotBeNull();
+        density.Value.ShouldBe(1, 1e-9);
+        density.Unit.ShouldBe("g/mL");
+    }
+
+    [Fact]
+    public void Convert_VolumeAmountWithMassAmount_MaterialWithDesignVolumeAndDensityFromMassAndVolume()
+    {
+        const string chemical = """
+            <Chemical Name="Water">
+              <VolumeAmount Value="1.5" Unit="ml" ><MassAmount Value="1.5E3" Unit="mg" /></VolumeAmount>
+            </Chemical>
+            """;
+
+        var experiment = _converter.Convert(Parse(Create(chemicals: chemical, substances: "")));
+
+        var material = experiment.Materials.ShouldHaveSingleItem();
+        var design = material.Quantity.Design.ShouldNotBeNull();
+        design.Value.ShouldBe(1.5);
+        design.Unit.ShouldBe("mL");
+        var density = material.Density.ShouldNotBeNull();
+        density.Value.ShouldBe(1, 1e-9);
+        density.Unit.ShouldBe("g/mL");
+    }
+
+    [Theory]
+    [InlineData("ng", 4e9, "ml", 2)]
+    [InlineData("μg", 4e6, "mL", 2)]
+    [InlineData("ug", 4e6, "cm3", 2)]
+    [InlineData("mg", 4000, "ml", 2)]
+    [InlineData("g", 4, "nL", 2e6)]
+    [InlineData("g", 4, "ul", 2000)]
+    [InlineData("g", 4, "μL", 2000)]
+    [InlineData("kg", 4, "l", 2)]
+    [InlineData("kg", 4000, "kL", 2)]
+    [InlineData("kg", 4000, "m3", 2)]
+    public void Convert_MassAndVolumeUnits_DensityInGramsPerMilliliter(string massUnit, double mass, string volumeUnit, double volume)
+    {
+        var chemical = $"""
+            <Chemical Name="Water">
+              <MassAmount Value="{mass}" Unit="{massUnit}"><VolumeAmount Value="{volume}" Unit="{volumeUnit}" /></MassAmount>
+            </Chemical>
+            """;
+
+        var experiment = _converter.Convert(Parse(Create(chemicals: chemical, substances: "")));
+
+        var density = experiment.Materials.ShouldHaveSingleItem().Density.ShouldNotBeNull();
+        density.Value.ShouldBe(2, 1e-9);
+        density.Unit.ShouldBe("g/mL");
+    }
+
+    [Theory]
+    [InlineData("""<MassAmount Value="0" Unit="g"><VolumeAmount Value="1.5" Unit="ml" /></MassAmount>""")]
+    [InlineData("""<MassAmount Value="1.5" Unit="g"><VolumeAmount Value="0" Unit="ml" /></MassAmount>""")]
+    [InlineData("""<VolumeAmount Value="0" Unit="ml"><MassAmount Value="1.5" Unit="g" /></VolumeAmount>""")]
+    [InlineData("""<VolumeAmount Value="1.5" Unit="ml"><MassAmount Value="0" Unit="g" /></VolumeAmount>""")]
+    [InlineData("""<MassAmount Value="1.5" Unit="g"><VolumeAmount Value="1.5" /></MassAmount>""")]
+    [InlineData("""<VolumeAmount Value="1.5" Unit="ml"><MassAmount Unit="g" /></VolumeAmount>""")]
+    public void Convert_MassOrVolumeZeroOrIncomplete_MaterialWithoutDensity(string amount)
+    {
+        var chemical = $"""<Chemical Name="Water">{amount}</Chemical>""";
+
+        var experiment = _converter.Convert(Parse(Create(chemicals: chemical, substances: "")));
+
+        experiment.Materials.ShouldHaveSingleItem().Density.ShouldBeNull();
     }
 
     [Theory]
@@ -190,10 +323,14 @@ public class PlannedExperimentJsonConverterTests
         experiment.Materials.ShouldHaveSingleItem().Role.ShouldBe(expectedRole);
     }
 
-    [Fact]
-    public void Convert_AmountWithoutUnit_MaterialWithoutQuantity()
+    [Theory]
+    [InlineData("""<MassAmount Value="1" />""")]
+    [InlineData("""<MassAmount Unit="g" />""")]
+    [InlineData("""<VolumeAmount Value="1" />""")]
+    [InlineData("""<VolumeAmount Unit="ml" />""")]
+    public void Convert_AmountWithoutValueOrUnit_MaterialWithoutQuantity(string amount)
     {
-        const string chemical = """<Chemical Name="Water"><MassAmount Value="1" /></Chemical>""";
+        var chemical = $"""<Chemical Name="Water">{amount}</Chemical>""";
 
         var experiment = _converter.Convert(Parse(Create(chemicals: chemical, substances: "")));
 
@@ -245,6 +382,22 @@ public class PlannedExperimentJsonConverterTests
         var experiment = _converter.Convert(Parse(Create(chemicals: chemicals, substances: "")));
 
         experiment.Materials.ShouldAllBe(material => material.Quantity.Design != null);
+        await ShouldBeValid(experiment);
+    }
+
+    [Fact]
+    public async Task Convert_MassWithVolumeOfEveryUnitOfTheXmlSchema_ValidExperimentJsonWithDensity()
+    {
+        var chemicals = string.Concat(ImportSchemaEnumeration("MassUnitEnumeration").SelectMany(massUnit =>
+            ImportSchemaEnumeration("VolumeUnitEnumeration").SelectMany(volumeUnit => new[]
+            {
+                $"""<Chemical Name="Water"><MassAmount Value="1" Unit="{massUnit}"><VolumeAmount Value="1" Unit="{volumeUnit}" /></MassAmount></Chemical>""",
+                $"""<Chemical Name="Water"><VolumeAmount Value="1" Unit="{volumeUnit}"><MassAmount Value="1" Unit="{massUnit}" /></VolumeAmount></Chemical>""",
+            })));
+
+        var experiment = _converter.Convert(Parse(Create(chemicals: chemicals, substances: "")));
+
+        experiment.Materials.ShouldAllBe(material => material.Density != null);
         await ShouldBeValid(experiment);
     }
 

@@ -11,6 +11,11 @@ namespace MettlerToledo.Labs.Experiments.Converters.Xml.Import;
 internal static class JsonUnits
 {
     /// <summary>
+    /// The unit of a density that is calculated from a mass and a volume.
+    /// </summary>
+    public const string CalculatedDensityUnit = "g/mL";
+
+    /// <summary>
     /// The mass and volume units of chemical amounts.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, SchemaUnit> ChemicalAmountUnits = new Dictionary<string, SchemaUnit>(StringComparer.Ordinal)
@@ -60,5 +65,26 @@ internal static class JsonUnits
         ["g/ml"] = new("g/mL", 1),
         ["g/mL"] = new("g/mL", 1),
         ["g/cm3"] = new("g/mL", 1),
+    };
+
+    /// <summary>
+    /// The factors that convert the mass units of the experiment JSON to g.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, double> MassInGrams = new Dictionary<string, double>(StringComparer.Ordinal)
+    {
+        ["μg"] = 1e-6,
+        ["mg"] = 1e-3,
+        ["g"] = 1,
+        ["kg"] = 1e3,
+    };
+
+    /// <summary>
+    /// The factors that convert the volume units of the experiment JSON to mL.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, double> VolumeInMilliliters = new Dictionary<string, double>(StringComparer.Ordinal)
+    {
+        ["μL"] = 1e-3,
+        ["mL"] = 1,
+        ["L"] = 1e3,
     };
 }

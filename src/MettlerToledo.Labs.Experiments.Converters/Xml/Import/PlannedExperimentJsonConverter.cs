@@ -108,6 +108,8 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
     private static MaterialPortionJson ToMaterial(XElement chemical)
     {
         var amount = chemical.Element("MassAmount") ?? chemical.Element("VolumeAmount");
+        var massAmount = chemical.Element("MassAmount") ?? amount?.Element("MassAmount");
+        var volumeAmount = chemical.Element("VolumeAmount") ?? amount?.Element("VolumeAmount");
 
         return new MaterialPortionJson
         {
@@ -115,8 +117,24 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
             Name = GetAttribute(chemical, "Name"),
             Role = ChemicalRoles.TryGetValue(GetAttribute(chemical, "Role"), out var role) ? role : MaterialPortionRoleJson.Other,
             LotNumber = GetAttribute(chemical, "LotNumber"),
-            Density = ToUnitValue(amount?.Element("Density"), JsonUnits.DensityUnits),
+            Density = ToUnitValue(amount?.Element("Density"), JsonUnits.DensityUnits) ?? ToDensity(massAmount, volumeAmount),
             Quantity = { Design = ToUnitValue(amount, JsonUnits.ChemicalAmountUnits) },
+        };
+    }
+
+    private static UnitValueJson? ToDensity(XElement? massAmount, XElement? volumeAmount)
+    {
+        var mass = ToUnitValue(massAmount, JsonUnits.ChemicalAmountUnits);
+        var volume = ToUnitValue(volumeAmount, JsonUnits.ChemicalAmountUnits);
+        if (mass is null || volume is null || mass.Value <= 0 || volume.Value <= 0)
+        {
+            return null;
+        }
+
+        return new UnitValueJson
+        {
+            Value = mass.Value * JsonUnits.MassInGrams[mass.Unit] / (volume.Value * JsonUnits.VolumeInMilliliters[volume.Unit]),
+            Unit = JsonUnits.CalculatedDensityUnit,
         };
     }
 

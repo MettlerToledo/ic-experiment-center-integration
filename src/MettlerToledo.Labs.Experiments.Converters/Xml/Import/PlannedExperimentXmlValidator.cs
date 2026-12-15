@@ -24,17 +24,17 @@ public sealed class PlannedExperimentXmlValidator : IPlannedExperimentXmlValidat
     {
         document = null;
 
-        XDocument loaded;
+        XDocument experimentDocument;
         try
         {
-            loaded = XDocument.Load(xml, LoadOptions.SetLineInfo);
+            experimentDocument = XDocument.Load(xml, LoadOptions.SetLineInfo);
         }
         catch (XmlException)
         {
             return new[] { "File is not well formed XML." };
         }
 
-        var schemaVersion = loaded.Root?.Attribute("SchemaVersion")?.Value;
+        var schemaVersion = experimentDocument.Root?.Attribute("SchemaVersion")?.Value;
         if (schemaVersion is null)
         {
             return new[] { "The SchemaVersion attribute is not present." };
@@ -51,20 +51,20 @@ public sealed class PlannedExperimentXmlValidator : IPlannedExperimentXmlValidat
         }
 
         var errors = new List<string>();
-        loaded.Validate(Schema, (_, eventArgs) => errors.Add(
+        experimentDocument.Validate(Schema, (_, eventArgs) => errors.Add(
             $"Line {eventArgs.Exception.LineNumber}, Position {eventArgs.Exception.LinePosition}: Error: {eventArgs.Message}"));
         if (errors.Count > 0)
         {
             return errors;
         }
 
-        var duplicateTrackingId = FindDuplicateTrackingId(loaded);
+        var duplicateTrackingId = FindDuplicateTrackingId(experimentDocument);
         if (duplicateTrackingId is not null)
         {
             return new[] { $"A tracking ID [{duplicateTrackingId}] within the file is not unique." };
         }
 
-        document = loaded;
+        document = experimentDocument;
         return Array.Empty<string>();
     }
 
