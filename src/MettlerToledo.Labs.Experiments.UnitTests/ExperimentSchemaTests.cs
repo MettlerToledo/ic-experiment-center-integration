@@ -473,6 +473,64 @@ public class ExperimentSchemaTests
     }
 
     [Fact]
+    public async Task AgitateOperation_StirInvalidUnits_SchemaValidationFails()
+    {
+        var referenceTime = DateTime.UtcNow;
+        var agitateOperation = new AgitateOperationJson
+        {
+            StartTimeUtc = referenceTime.AddSeconds(-50),
+            CompletionTimeUtc = referenceTime,
+            Parameters = new StirParametersJson
+            {
+                Speed = new UnitValueParameterJson
+                {
+                    Design = new UnitValueJson { Value = 125, Unit = "invalidUnit", SignificantDigits = 3 }
+                }
+            }
+        };
+
+        var experiment = CreateExperimentWithOperation(agitateOperation);
+
+        var schema = await GetExperimentSchema();
+
+        var jsonDoc = JsonSerializer.Serialize(experiment, ExperimentJsonSerializer.SerializerOptions);
+        var testJson = JsonNode.Parse(jsonDoc);
+
+        var results = EvaluateJson(schema, testJson);
+
+        results.IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AgitateOperation_StirInvalidRpmUnits_SchemaValidationFails()
+    {
+        var referenceTime = DateTime.UtcNow;
+        var agitateOperation = new AgitateOperationJson
+        {
+            StartTimeUtc = referenceTime.AddSeconds(-50),
+            CompletionTimeUtc = referenceTime,
+            Parameters = new StirParametersJson
+            {
+                Speed = new UnitValueParameterJson
+                {
+                    Design = new UnitValueJson { Value = 125, Unit = "rpm", SignificantDigits = 3 }
+                }
+            }
+        };
+
+        var experiment = CreateExperimentWithOperation(agitateOperation);
+
+        var schema = await GetExperimentSchema();
+
+        var jsonDoc = JsonSerializer.Serialize(experiment, ExperimentJsonSerializer.SerializerOptions);
+        var testJson = JsonNode.Parse(jsonDoc);
+
+        var results = EvaluateJson(schema, testJson);
+
+        results.IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task PeripheralJson_EcbSensor_SchemaValidationPasses()
     {
         var sensor = new PeripheralJson
