@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -83,6 +84,15 @@ public sealed class ExperimentsPublicApiClient : IExperimentsPublicApiClient
             $"?{PublicApiUrlConstants.IncludeTrendsQueryParameterName}=true",
             $"{experimentId}.json",
             cancellationToken);
+
+    /// <inheritdoc />
+    public async Task ImportExperiment(ExperimentJson experiment, CancellationToken cancellationToken = default)
+    {
+        var experimentJson = JsonSerializer.Serialize(experiment, ExperimentJsonSerializer.SerializerOptions);
+        using var content = new StringContent(experimentJson, Encoding.UTF8, PublicApiUrlConstants.JsonMediaType);
+        using var response = await _httpClient.PostAsync(PublicApiUrlConstants.PublicExperimentsPath, content, cancellationToken);
+        await response.EnsureSuccessfulResult();
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AnalyticalDataFileJson>> GetAnalyticalDataFiles(

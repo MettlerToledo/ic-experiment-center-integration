@@ -18,6 +18,11 @@ public static class PublicApiUrlConstants
     public const string EventStreamMediaType = "text/event-stream";
 
     /// <summary>
+    /// The media type of JSON data.
+    /// </summary>
+    public const string JsonMediaType = "application/json";
+
+    /// <summary>
     /// The "api" root path segment.
     /// </summary>
     public const string ApiName = "api";
@@ -111,6 +116,16 @@ public static class PublicApiUrlConstants
     /// The path to the public experiments api.
     /// </summary>
     public const string PublicExperimentsPath = $"{PublicApiPath}/{ExperimentsName}";
+
+    /// <summary>
+    /// The name of the projects api.
+    /// </summary>
+    public const string ProjectsName = "projects";
+
+    /// <summary>
+    /// The path to the public projects api.
+    /// </summary>
+    public const string PublicProjectsPath = $"{PublicApiPath}/{ProjectsName}";
 
     /// <summary>
     /// The path to the experiment state change stream
