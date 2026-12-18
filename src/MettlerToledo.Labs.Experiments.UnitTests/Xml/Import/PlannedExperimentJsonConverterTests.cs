@@ -1,12 +1,8 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Xml.Linq;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Materials;
 using MettlerToledo.Labs.Experiments.Converters.Xml.Import;
-using MettlerToledo.Labs.Experiments.Schemas;
 using Shouldly;
 using Xunit;
 using static MettlerToledo.Labs.Experiments.UnitTests.Xml.Import.PlannedExperimentXml;
@@ -404,25 +400,4 @@ public class PlannedExperimentJsonConverterTests
     public static TheoryData<string> StageTypes() => [.. ImportSchemaEnumeration("StageTypeEnumeration")];
 
     public static TheoryData<string> ProcessTypes() => [.. ImportSchemaEnumeration("ProcessTypeEnumeration")];
-
-    private static List<string> ImportSchemaEnumeration(string name)
-    {
-        using var stream = typeof(PlannedExperimentJsonConverter).Assembly.GetManifestResourceStream("ExperimentImportSchema.xsd").ShouldNotBeNull();
-        XNamespace xs = "http://www.w3.org/2001/XMLSchema";
-        return XDocument.Load(stream)
-            .Descendants(xs + "simpleType")
-            .Single(simpleType => simpleType.Attribute("name")?.Value == name)
-            .Descendants(xs + "enumeration")
-            .Select(enumeration => enumeration.Attribute("value").ShouldNotBeNull().Value)
-            .ToList();
-    }
-
-    private static async Task ShouldBeValid(ExperimentJson experiment)
-    {
-        await SchemaTestHelpers.RegisterSchemas(typeof(SchemaMarkerObject).Assembly);
-        var schema = SchemaTestHelpers.GetSchema(new Uri("http://iC3ng.com/schemas/experiments/experiment"));
-        var json = JsonNode.Parse(JsonSerializer.Serialize(experiment, ExperimentJsonSerializer.SerializerOptions));
-        var results = SchemaTestHelpers.EvaluateJson(schema, json);
-        results.IsValid.ShouldBeTrue(string.Join('\n', SchemaTestHelpers.GetErrorMessages(results)));
-    }
 }

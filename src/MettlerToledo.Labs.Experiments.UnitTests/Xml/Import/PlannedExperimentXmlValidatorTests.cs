@@ -89,6 +89,35 @@ public class PlannedExperimentXmlValidatorTests
         document.ShouldBeNull();
     }
 
+    [Fact]
+    public void Validate_OperationWithTrackingIdOfStage_NotUniqueError()
+    {
+        var operation = $"""<PauseOperation TrackingId="{StageTrackingId}"><DesignValues /></PauseOperation>""";
+
+        var errors = Validate(Create(stages: StageWithOperations(operation)), out var document);
+
+        errors.ShouldBe([$"A tracking ID [{StageTrackingId}] within the file is not unique."]);
+        document.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Validate_OperationsReferencingTheSameChemical_NoErrors()
+    {
+        var operation = $"""
+            <AddAtOnceOperation>
+              <DesignValues>
+                <RequiresUserInteraction>true</RequiresUserInteraction>
+                <Chemical TrackingId="{ChemicalTrackingId}" />
+              </DesignValues>
+            </AddAtOnceOperation>
+            """;
+
+        var errors = Validate(Create(stages: StageWithOperations(operation + operation)), out var document);
+
+        errors.ShouldBeEmpty();
+        document.ShouldNotBeNull();
+    }
+
     private IReadOnlyList<string> Validate(string xml, out XDocument? document)
     {
         using var stream = ToStream(xml);
