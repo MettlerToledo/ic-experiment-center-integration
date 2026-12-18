@@ -35,12 +35,16 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
     {
         var root = document.Root ?? throw new ArgumentException("The document has no root element.", nameof(document));
 
+        var uniqueElnId = GetAttribute(root, "UniqueElnId");
+        var name = GetAttribute(root, "Name");
+
+        // An experiment without a name is named by its ELN ID.
         var experiment = new ExperimentJson
         {
             TrackingId = GetTrackingId(root),
             SchemaVersion = SchemaVersion,
-            UniqueElnId = GetAttribute(root, "UniqueElnId"),
-            Name = GetAttribute(root, "Name"),
+            UniqueElnId = uniqueElnId,
+            Name = string.IsNullOrEmpty(name) ? uniqueElnId : name,
             User = GetAttribute(root, "User"),
             Project = GetAttribute(root, "Project"),
         };
