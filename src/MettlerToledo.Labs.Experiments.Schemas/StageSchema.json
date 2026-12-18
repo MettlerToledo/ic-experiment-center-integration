@@ -42,7 +42,8 @@
         "SolventSwitchStage",
         "TransferStage",
         "WashingStage",
-        "WasteTreatmentStage"
+        "WasteTreatmentStage",
+        "ChromatographicSeparationStage"
       ]
     },
     "startTimeUtc": {

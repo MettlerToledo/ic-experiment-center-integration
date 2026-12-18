@@ -1,12 +1,8 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Xml.Linq;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Materials;
 using MettlerToledo.Labs.Experiments.Converters.Xml.Import;
-using MettlerToledo.Labs.Experiments.Schemas;
 using Shouldly;
 using Xunit;
 using static MettlerToledo.Labs.Experiments.UnitTests.Xml.Import.PlannedExperimentXml;
@@ -31,13 +27,21 @@ public class PlannedExperimentJsonConverterTests
     }
 
     [Fact]
-    public void Convert_OptionalAttributesMissing_EmptyAndNewTrackingId()
+    public void Convert_OptionalAttributesMissing_NamedByElnIdWithoutProjectAndNewTrackingId()
     {
         var experiment = _converter.Convert(Parse(Create(attributes: """UniqueElnId="Exp 0001" User="scientist@example.com" SchemaVersion="3.0" """)));
 
-        experiment.Name.ShouldBeEmpty();
+        experiment.Name.ShouldBe("Exp 0001");
         experiment.Project.ShouldBeEmpty();
         experiment.TrackingId.ShouldNotBe(Guid.Empty);
+    }
+
+    [Fact]
+    public void Convert_EmptyName_NamedByElnId()
+    {
+        var experiment = _converter.Convert(Parse(Create(attributes: """UniqueElnId="Exp 0001" Name="" User="scientist@example.com" SchemaVersion="3.0" """)));
+
+        experiment.Name.ShouldBe("Exp 0001");
     }
 
     [Fact]
@@ -54,24 +58,26 @@ public class PlannedExperimentJsonConverterTests
 
     [Theory]
     [MemberData(nameof(StageTypes))]
-    public void Convert_StageType_StageTypeWithStageSuffix(string stageType)
+    public async Task Convert_StageType_StageTypeWithStageSuffix(string stageType)
     {
         var stages = $"""<Stage StageType="{stageType}"><Phases><Phase><OperationSequences /></Phase></Phases></Stage>""";
 
         var experiment = _converter.Convert(Parse(Create(stages: stages)));
 
         experiment.Process.Stages.ShouldHaveSingleItem().StageType.ToString().ShouldBe(stageType + "Stage");
+        await ShouldBeValid(experiment);
     }
 
     [Theory]
     [MemberData(nameof(ProcessTypes))]
-    public void Convert_ProcessType_ProcessTypeWithSameName(string processType)
+    public async Task Convert_ProcessType_ProcessTypeWithSameName(string processType)
     {
         var xml = Create().Replace("ProcessType=\"Synthesis\"", $"ProcessType=\"{processType}\"");
 
         var experiment = _converter.Convert(Parse(xml));
 
         experiment.Process.ProcessType.ToString().ShouldBe(processType);
+        await ShouldBeValid(experiment);
     }
 
     [Fact]
@@ -404,25 +410,4 @@ public class PlannedExperimentJsonConverterTests
     public static TheoryData<string> StageTypes() => [.. ImportSchemaEnumeration("StageTypeEnumeration")];
 
     public static TheoryData<string> ProcessTypes() => [.. ImportSchemaEnumeration("ProcessTypeEnumeration")];
-
-    private static List<string> ImportSchemaEnumeration(string name)
-    {
-        using var stream = typeof(PlannedExperimentJsonConverter).Assembly.GetManifestResourceStream("ExperimentImportSchema.xsd").ShouldNotBeNull();
-        XNamespace xs = "http://www.w3.org/2001/XMLSchema";
-        return XDocument.Load(stream)
-            .Descendants(xs + "simpleType")
-            .Single(simpleType => simpleType.Attribute("name")?.Value == name)
-            .Descendants(xs + "enumeration")
-            .Select(enumeration => enumeration.Attribute("value").ShouldNotBeNull().Value)
-            .ToList();
-    }
-
-    private static async Task ShouldBeValid(ExperimentJson experiment)
-    {
-        await SchemaTestHelpers.RegisterSchemas(typeof(SchemaMarkerObject).Assembly);
-        var schema = SchemaTestHelpers.GetSchema(new Uri("http://iC3ng.com/schemas/experiments/experiment"));
-        var json = JsonNode.Parse(JsonSerializer.Serialize(experiment, ExperimentJsonSerializer.SerializerOptions));
-        var results = SchemaTestHelpers.EvaluateJson(schema, json);
-        results.IsValid.ShouldBeTrue(string.Join('\n', SchemaTestHelpers.GetErrorMessages(results)));
-    }
 }

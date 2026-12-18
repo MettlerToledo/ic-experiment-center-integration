@@ -68,8 +68,12 @@ public sealed class PlannedExperimentXmlValidator : IPlannedExperimentXmlValidat
         return Array.Empty<string>();
     }
 
+    /// <summary>
+    /// Finds a tracking ID that is used twice, the  values of an operation refer to chemicals by their tracking ID.
+    /// </summary>
     private static string? FindDuplicateTrackingId(XDocument document) =>
         document.Descendants()
+            .Where(element => !element.Ancestors("DesignValues").Any())
             .Select(element => element.Attribute("TrackingId")?.Value)
             .Where(trackingId => trackingId is not null)
             .GroupBy(trackingId => trackingId, StringComparer.OrdinalIgnoreCase)

@@ -1,7 +1,13 @@
 ﻿// Copyright © 2025-2026 METTLER TOLEDO. All rights reserved.
 
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
+using MettlerToledo.Labs.Experiments.Clients.Experiments;
+using MettlerToledo.Labs.Experiments.Converters.Xml.Import;
+using MettlerToledo.Labs.Experiments.Schemas;
+using Shouldly;
 
 namespace MettlerToledo.Labs.Experiments.UnitTests.Xml.Import;
 
@@ -92,4 +98,55 @@ internal static class PlannedExperimentXml
     public static XDocument Parse(string xml) => XDocument.Parse(xml, LoadOptions.SetLineInfo);
 
     public static MemoryStream ToStream(string xml) => new(Encoding.UTF8.GetBytes(xml));
+
+    /// <summary>
+    /// A stage with the operations in one operation sequence.
+    /// </summary>
+    public static string StageWithOperations(string operations) =>
+        $"""
+        <Stage StageType="Reaction" TrackingId="{StageTrackingId}">
+          <Phases>
+            <Phase>
+              <OperationSequences>
+                <OperationSequence>
+                  {operations}
+                </OperationSequence>
+              </OperationSequences>
+            </Phase>
+          </Phases>
+        </Stage>
+        """;
+
+    public static List<string> ImportSchemaEnumeration(string name) =>
+        ImportSchema()
+            .Descendants(Xs + "simpleType")
+            .Single(simpleType => simpleType.Attribute("name")?.Value == name)
+            .Descendants(Xs + "enumeration")
+            .Select(enumeration => enumeration.Attribute("value").ShouldNotBeNull().Value)
+            .ToList();
+
+    public static List<string> ImportSchemaOperations() =>
+        ImportSchema()
+            .Descendants(Xs + "complexType")
+            .Single(complexType => complexType.Attribute("name")?.Value == "OperationSequenceType")
+            .Descendants(Xs + "element")
+            .Select(element => element.Attribute("name").ShouldNotBeNull().Value)
+            .ToList();
+
+    public static async Task ShouldBeValid(ExperimentJson experiment)
+    {
+        await SchemaTestHelpers.RegisterSchemas(typeof(SchemaMarkerObject).Assembly);
+        var schema = SchemaTestHelpers.GetSchema(new Uri("http://iC3ng.com/schemas/experiments/experiment"));
+        var json = JsonNode.Parse(JsonSerializer.Serialize(experiment, ExperimentJsonSerializer.SerializerOptions));
+        var results = SchemaTestHelpers.EvaluateJson(schema, json);
+        results.IsValid.ShouldBeTrue(string.Join('\n', SchemaTestHelpers.GetErrorMessages(results)));
+    }
+
+    private static XNamespace Xs => "http://www.w3.org/2001/XMLSchema";
+
+    private static XDocument ImportSchema()
+    {
+        using var stream = typeof(PlannedExperimentJsonConverter).Assembly.GetManifestResourceStream("ExperimentImportSchema.xsd").ShouldNotBeNull();
+        return XDocument.Load(stream);
+    }
 }

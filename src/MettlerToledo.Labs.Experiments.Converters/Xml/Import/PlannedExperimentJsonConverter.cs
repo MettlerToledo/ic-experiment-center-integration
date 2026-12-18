@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Xml;
 using System.Xml.Linq;
 using MettlerToledo.Labs.Experiments.Clients.Experiments;
 using MettlerToledo.Labs.Experiments.Clients.Experiments.Materials;
@@ -36,29 +35,29 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
     {
         var root = document.Root ?? throw new ArgumentException("The document has no root element.", nameof(document));
 
+        var uniqueElnId = GetAttribute(root, "UniqueElnId");
+        var name = GetAttribute(root, "Name");
+
+        // An experiment without a name is named by its ELN ID.
         var experiment = new ExperimentJson
         {
             TrackingId = GetTrackingId(root),
             SchemaVersion = SchemaVersion,
-            UniqueElnId = GetAttribute(root, "UniqueElnId"),
-            Name = GetAttribute(root, "Name"),
+            UniqueElnId = uniqueElnId,
+            Name = string.IsNullOrEmpty(name) ? uniqueElnId : name,
             User = GetAttribute(root, "User"),
             Project = GetAttribute(root, "Project"),
         };
 
-        if (root.Element("Process") is { } process)
-        {
-            AddProcess(process, experiment.Process);
-        }
-
+        var materials = new PlannedMaterials(experiment.Materials);
         foreach (var chemical in Children(root, "Chemicals", "Chemical"))
         {
-            experiment.Materials.Add(ToMaterial(chemical));
+            materials.Add(ToMaterial(chemical));
         }
 
         foreach (var substance in Children(root, "Substances", "Substance"))
         {
-            experiment.Materials.Add(new MaterialPortionJson
+            materials.Add(new MaterialPortionJson
             {
                 TrackingId = GetTrackingId(substance),
                 Name = GetAttribute(substance, "Name"),
@@ -66,21 +65,29 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
             });
         }
 
+        if (root.Element("Process") is { } process)
+        {
+            AddProcess(process, experiment.Process, new PlannedOperationJsonConverter(materials));
+        }
+
         return experiment;
     }
 
-    private static void AddProcess(XElement process, ProcessJson processJson)
+    internal static Guid GetTrackingId(XElement element) =>
+        Guid.TryParse(element.Attribute("TrackingId")?.Value, out var trackingId) ? trackingId : Guid.NewGuid();
+
+    private static void AddProcess(XElement process, ProcessJson processJson, PlannedOperationJsonConverter operationConverter)
     {
         processJson.TrackingId = GetTrackingId(process);
         processJson.ProcessType = Enum.Parse<ProcessTypeJson>(GetAttribute(process, "ProcessType"));
 
         foreach (var stage in Children(process, "Stages", "Stage"))
         {
-            processJson.Stages.Add(ToStage(stage));
+            processJson.Stages.Add(ToStage(stage, operationConverter));
         }
     }
 
-    private static StageJson ToStage(XElement stage)
+    private static StageJson ToStage(XElement stage, PlannedOperationJsonConverter operationConverter)
     {
         var stageJson = new StageJson
         {
@@ -93,7 +100,7 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
             var operationGroup = new OperationGroupJson();
             foreach (var operationSequence in Children(phase, "OperationSequences", "OperationSequence"))
             {
-                operationGroup.OperationSequences.Add(ToOperationSequence(operationSequence));
+                operationGroup.OperationSequences.Add(ToOperationSequence(operationSequence, operationConverter));
             }
 
             stageJson.OperationGroups.Add(operationGroup);
@@ -102,8 +109,19 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
         return stageJson;
     }
 
-    // TODO in next pr
-    private static OperationSequenceJson ToOperationSequence(XElement operationSequence) => new();
+    private static OperationSequenceJson ToOperationSequence(XElement operationSequence, PlannedOperationJsonConverter operationConverter)
+    {
+        var operationSequenceJson = new OperationSequenceJson();
+        foreach (var operation in operationSequence.Elements())
+        {
+            if (operationConverter.Convert(operation) is { } operationJson)
+            {
+                operationSequenceJson.Operations.Add(operationJson);
+            }
+        }
+
+        return operationSequenceJson;
+    }
 
     private static MaterialPortionJson ToMaterial(XElement chemical)
     {
@@ -117,15 +135,15 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
             Name = GetAttribute(chemical, "Name"),
             Role = ChemicalRoles.TryGetValue(GetAttribute(chemical, "Role"), out var role) ? role : MaterialPortionRoleJson.Other,
             LotNumber = GetAttribute(chemical, "LotNumber"),
-            Density = ToUnitValue(amount?.Element("Density"), JsonUnits.DensityUnits) ?? ToDensity(massAmount, volumeAmount),
-            Quantity = { Design = ToUnitValue(amount, JsonUnits.ChemicalAmountUnits) },
+            Density = JsonUnits.ToUnitValue(amount?.Element("Density"), JsonUnits.DensityUnits) ?? ToDensity(massAmount, volumeAmount),
+            Quantity = { Design = JsonUnits.ToUnitValue(amount, JsonUnits.ChemicalAmountUnits) },
         };
     }
 
     private static UnitValueJson? ToDensity(XElement? massAmount, XElement? volumeAmount)
     {
-        var mass = ToUnitValue(massAmount, JsonUnits.ChemicalAmountUnits);
-        var volume = ToUnitValue(volumeAmount, JsonUnits.ChemicalAmountUnits);
+        var mass = JsonUnits.ToUnitValue(massAmount, JsonUnits.ChemicalAmountUnits);
+        var volume = JsonUnits.ToUnitValue(volumeAmount, JsonUnits.ChemicalAmountUnits);
         if (mass is null || volume is null || mass.Value <= 0 || volume.Value <= 0)
         {
             return null;
@@ -138,28 +156,8 @@ public sealed class PlannedExperimentJsonConverter : IPlannedExperimentJsonConve
         };
     }
 
-    private static UnitValueJson? ToUnitValue(XElement? parameter, IReadOnlyDictionary<string, SchemaUnit> units)
-    {
-        var value = parameter?.Attribute("Value")?.Value;
-        var unit = parameter?.Attribute("Unit")?.Value;
-        if (value is null || unit is null)
-        {
-            return null;
-        }
-
-        var jsonUnit = units[unit];
-        return new UnitValueJson
-        {
-            Value = XmlConvert.ToDouble(value) * jsonUnit.Factor,
-            Unit = jsonUnit.Unit,
-        };
-    }
-
     private static IEnumerable<XElement> Children(XElement parent, string collectionName, string itemName) =>
         parent.Element(collectionName)?.Elements(itemName) ?? Array.Empty<XElement>();
-
-    private static Guid GetTrackingId(XElement element) =>
-        Guid.TryParse(element.Attribute("TrackingId")?.Value, out var trackingId) ? trackingId : Guid.NewGuid();
 
     private static string GetAttribute(XElement element, string name) =>
         element.Attribute(name)?.Value ?? string.Empty;

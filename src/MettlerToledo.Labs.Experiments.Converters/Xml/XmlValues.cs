@@ -222,6 +222,6 @@ internal static class XmlValues
 }
 
 /// <summary>
-/// The unit of the schema a value is written in, and the factor to convert the value to it.
+/// The unit of the schema a value is written in, and the factor and offset to convert the value to it.
 /// </summary>
-internal record struct SchemaUnit(string Unit, double Factor);
+internal record struct SchemaUnit(string Unit, double Factor, double Offset = 0);
